@@ -1,0 +1,12 @@
+.git
+.gitignore
+.assetsignore
+data
+__pycache__
+server.py
+src
+migrations
+wrangler.jsonc
+node_modules
+Northgo*
+*.py

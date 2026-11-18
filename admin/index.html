@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>詢價管理 | Northgo</title>
+  <style>
+    :root {
+      --navy: #0b2340;
+      --ink: #0a1b33;
+      --cyan-ink: #087f90;
+      --paper: #f3f6f7;
+      --line: #d5e0e4;
+      --muted: #5d6d7c;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--paper);
+      font-family: "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      line-height: 1.45;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      gap: 0.8rem;
+      align-items: center;
+      padding: 0.85rem 1rem;
+      background: var(--navy);
+      color: #fff;
+    }
+    header img { height: 28px; width: auto; }
+    header form { margin: 0; }
+    button, .ghost {
+      min-height: 44px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+      font: inherit;
+      padding: 0.45rem 0.9rem;
+    }
+    header button { background: transparent; color: #fff; border-color: rgba(255,255,255,0.35); }
+    main { width: min(1120px, 100%); margin: 0 auto; padding: 1rem; display: grid; gap: 1rem; }
+    .toolbar, .card, .editor {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 0.9rem;
+    }
+    .toolbar { display: grid; gap: 0.7rem; }
+    input, select, textarea {
+      width: 100%;
+      min-height: 44px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 0.6rem 0.75rem;
+      font: inherit;
+      color: var(--ink);
+    }
+    textarea { min-height: 120px; resize: vertical; }
+    input:focus, select:focus, textarea:focus { outline: 3px solid rgba(30, 202, 223, 0.45); }
+    .filters { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+    .filters button { background: #fff; border-color: var(--line); color: var(--ink); }
+    .filters button[aria-pressed="true"] { background: var(--navy); color: #fff; }
+    .list { display: grid; gap: 0.55rem; margin: 0; padding: 0; list-style: none; }
+    .item {
+      width: 100%;
+      text-align: left;
+      background: var(--paper);
+      border: 1px solid transparent;
+      border-radius: 12px;
+      padding: 0.75rem;
+      font: inherit;
+      color: inherit;
+      min-height: 44px;
+    }
+    .item[aria-current="true"] { border-color: var(--cyan-ink); background: #e7f9fc; }
+    .item strong { display: block; }
+    .preview {
+      margin: 0.45rem 0 0;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    .meta { color: var(--muted); font-size: 0.9rem; }
+    .card-head { display: flex; justify-content: space-between; gap: 0.6rem; align-items: center; margin-bottom: 0.7rem; }
+    .card-head h2 { margin: 0; font-size: 1.15rem; }
+    .badge { display: inline-block; border-radius: 999px; padding: 0.1rem 0.45rem; background: #e8eef2; font-size: 0.75rem; font-weight: 700; }
+    .badge.new { background: #e7f9fc; color: var(--cyan-ink); }
+    .badge.processing { background: #fff7ed; color: #9a3412; }
+    .badge.replied { background: #ecfdf3; color: #067647; }
+    .badge.closed { background: #e8eef2; color: #5d6d7c; }
+    .editor { display: grid; gap: 0.75rem; }
+    .editor h2 { margin: 0; font-size: 1.25rem; }
+    .split { display: grid; gap: 0.75rem; }
+    label { display: grid; gap: 0.3rem; font-weight: 650; }
+    .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+    .primary { background: var(--navy); color: #fff; border: 0; }
+    .danger { background: #fff1f2; color: #9f1239; border-color: #fecdd3; }
+    .empty { color: var(--muted); margin: 0; }
+    .saved { color: #067647; min-height: 1.2em; margin: 0; }
+    @media (min-width: 900px) {
+      main { grid-template-columns: minmax(260px, 0.85fr) 1.3fr; align-items: start; }
+      .toolbar, .card { grid-column: 1; }
+      .editor { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 1rem; }
+      .split { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="../index.html"><img src="../assets/logo-teal-white.svg" alt="Northgo"></a>
+    <form action="/api/admin/logout" method="post"><button type="submit">登出</button></form>
+  </header>
+  <main>
+    <section class="toolbar">
+      <label>搜尋<input id="q" type="search" placeholder="姓名、公司、信箱或內容"></label>
+      <div class="filters" role="group" aria-label="狀態">
+        <button type="button" data-status="" aria-pressed="true">全部</button>
+        <button type="button" data-status="new" aria-pressed="false">新詢問</button>
+        <button type="button" data-status="processing" aria-pressed="false">處理中</button>
+        <button type="button" data-status="replied" aria-pressed="false">已回覆</button>
+        <button type="button" data-status="closed" aria-pressed="false">已結案</button>
+      </div>
+    </section>
+    <section class="card">
+      <div class="card-head">
+        <h2>客戶詢問</h2>
+        <button class="primary" id="create" type="button">新增</button>
+      </div>
+      <p class="empty" id="empty">讀取中…</p>
+      <ul class="list" id="list"></ul>
+    </section>
+    <section class="editor" id="editor" hidden>
+      <h2 id="title">客戶詢問</h2>
+      <p class="meta" id="when"></p>
+      <form id="edit" class="split">
+        <label>名字<input name="first_name" required maxlength="80"></label>
+        <label>姓氏<input name="last_name" required maxlength="80"></label>
+        <label>公司<input name="company" required maxlength="120"></label>
+        <label>電子信箱<input name="email" type="email" required maxlength="160"></label>
+        <label>電話<input name="phone" maxlength="40"></label>
+        <label>國家或地區<input name="country" maxlength="80"></label>
+        <label>服務
+          <select name="service" required>
+            <option>貨運物流</option>
+            <option>專案物流</option>
+            <option>倉儲物流</option>
+            <option>船務代理</option>
+            <option>其他</option>
+          </select>
+        </label>
+        <label>狀態
+          <select name="status">
+            <option value="new">新詢問</option>
+            <option value="processing">處理中</option>
+            <option value="replied">已回覆</option>
+            <option value="closed">已結案</option>
+          </select>
+        </label>
+        <label style="grid-column:1/-1">詢問內容<textarea name="message" required maxlength="4000"></textarea></label>
+        <label style="grid-column:1/-1">內部備註<textarea name="admin_note" maxlength="4000"></textarea></label>
+        <div class="actions" style="grid-column:1/-1">
+          <button class="primary" type="submit">儲存</button>
+          <button class="danger" id="remove" type="button">刪除</button>
+        </div>
+        <p class="saved" id="saved" style="grid-column:1/-1"></p>
+      </form>
+    </section>
+  </main>
+  <script>
+    const labels = { new: "新詢問", processing: "處理中", replied: "已回覆", closed: "已結案" };
+    const list = document.querySelector("#list");
+    const empty = document.querySelector("#empty");
+    const editor = document.querySelector("#editor");
+    const form = document.querySelector("#edit");
+    const saved = document.querySelector("#saved");
+    let status = "";
+    let selected = null;
+    let creating = false;
+    let items = [];
+
+    async function api(path, options) {
+      const response = await fetch(path, { headers: { "Accept": "application/json" }, ...options });
+      if (response.status === 401) {
+        location.href = "login.html";
+        return null;
+      }
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "failed");
+      return data;
+    }
+
+    function draw() {
+      const term = document.querySelector("#q").value.trim().toLowerCase();
+      const visible = items.filter((item) => {
+        const haystack = [item.first_name, item.last_name, item.company, item.email, item.message].join(" ").toLowerCase();
+        return (!status || item.status === status) && (!term || haystack.includes(term));
+      });
+      list.innerHTML = "";
+      empty.hidden = visible.length > 0;
+      empty.textContent = items.length ? "沒有符合的詢價。" : "還沒有前台詢價。";
+      visible.forEach((item) => {
+        const li = document.createElement("li");
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "item";
+        if (item.id === selected) button.setAttribute("aria-current", "true");
+        const contact = [item.email, item.phone, item.country].filter(Boolean).join(" · ");
+        button.innerHTML = `<strong>${escapeHtml(item.company)}</strong><span class="meta">${escapeHtml(item.last_name + " " + item.first_name)} · ${escapeHtml(item.service)} · ${escapeHtml(contact)}</span> <span class="badge ${item.status}">${labels[item.status]}</span><p class="preview">${escapeHtml(item.message || "（沒有詢問內容）")}</p>`;
+        button.addEventListener("click", () => openItem(item.id));
+        li.appendChild(button);
+        list.appendChild(li);
+      });
+    }
+
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
+    }
+
+    async function load() {
+      const data = await api("/api/admin/inquiries");
+      if (!data) return;
+      items = data.items;
+      if (selected && !items.some((item) => item.id === selected)) selected = null;
+      draw();
+      if (!selected && !creating && items.length) selected = items[0].id;
+      if (selected) openItem(selected, false);
+      else if (!creating) editor.hidden = true;
+    }
+
+    function openItem(id, scroll) {
+      const item = items.find((entry) => entry.id === id);
+      if (!item) return;
+      selected = id;
+      creating = false;
+      editor.hidden = false;
+      document.querySelector("#title").textContent = item.company;
+      document.querySelector("#when").textContent = "建立於 " + new Date(item.created_at).toLocaleString() + " · 更新於 " + new Date(item.updated_at).toLocaleString();
+      ["first_name", "last_name", "company", "email", "phone", "country", "service", "status", "message", "admin_note"].forEach((key) => {
+        form.elements[key].value = item[key] || "";
+      });
+      saved.textContent = "";
+      draw();
+      if (scroll !== false && window.innerWidth < 900) editor.scrollIntoView({ behavior: "smooth" });
+    }
+
+    document.querySelectorAll(".filters button").forEach((button) => {
+      button.addEventListener("click", () => {
+        status = button.dataset.status;
+        document.querySelectorAll(".filters button").forEach((item) => item.setAttribute("aria-pressed", String(item === button)));
+        draw();
+      });
+    });
+    document.querySelector("#q").addEventListener("input", draw);
+    document.querySelector("#create").addEventListener("click", () => {
+      creating = true;
+      selected = null;
+      editor.hidden = false;
+      form.reset();
+      form.elements.service.value = "貨運物流";
+      form.elements.status.value = "new";
+      document.querySelector("#title").textContent = "新增客戶詢問";
+      document.querySelector("#when").textContent = "這筆資料會和前台詢價放在同一份清單。";
+      saved.textContent = "";
+      draw();
+      form.elements.first_name.focus();
+    });
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const body = Object.fromEntries(new FormData(form).entries());
+      saved.textContent = "儲存中…";
+      try {
+        if (creating) {
+          const created = await api("/api/admin/inquiries", {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "Accept": "application/json" },
+            body: JSON.stringify(body)
+          });
+          creating = false;
+          selected = created.id;
+          await load();
+          saved.textContent = "已新增。";
+          return;
+        }
+        const updated = await api("/api/admin/inquiries/" + selected, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json", "Accept": "application/json" },
+          body: JSON.stringify(body)
+        });
+        items = items.map((item) => item.id === updated.id ? updated : item);
+        openItem(updated.id, false);
+        saved.textContent = "已儲存。";
+      } catch (error) {
+        saved.textContent = "沒有儲存成功，請檢查必填欄位。";
+      }
+    });
+    document.querySelector("#remove").addEventListener("click", async () => {
+      if (!selected || !confirm("刪除這筆詢價？")) return;
+      await api("/api/admin/inquiries/" + selected, { method: "DELETE" });
+      selected = null;
+      editor.hidden = true;
+      await load();
+    });
+    api("/api/admin/me").then((user) => { if (user) load(); });
+  </script>
+</body>
+</html>

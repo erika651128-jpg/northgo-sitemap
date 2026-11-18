@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>後台登入 | Northgo</title>
+  <style>
+    :root { --navy: #0b2340; --ink: #0a1b33; --line: #d5e0e4; --bad: #9f1239; --paper: #f3f6f7; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 1.25rem;
+      background:
+        radial-gradient(800px 300px at 80% -10%, rgba(30, 202, 223, 0.28), transparent 50%),
+        linear-gradient(165deg, #07182c, var(--navy));
+      color: var(--ink);
+      font-family: "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    }
+    form {
+      width: min(420px, 100%);
+      background: #fff;
+      border-radius: 18px;
+      padding: 1.25rem;
+      display: grid;
+      gap: 0.85rem;
+    }
+    img { height: 32px; width: auto; }
+    h1 { margin: 0.2rem 0 0; font-size: 1.7rem; letter-spacing: -0.03em; }
+    p { margin: 0; color: #5d6d7c; }
+    label { display: grid; gap: 0.35rem; font-weight: 650; }
+    input {
+      min-height: 48px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 0.7rem 0.8rem;
+      font: inherit;
+    }
+    input:focus { outline: 3px solid rgba(30, 202, 223, 0.45); }
+    button {
+      min-height: 48px;
+      border: 0;
+      border-radius: 999px;
+      background: var(--navy);
+      color: #fff;
+      font: inherit;
+      font-weight: 700;
+    }
+    .bad { color: var(--bad); }
+    a { color: #087f90; }
+  </style>
+</head>
+<body>
+  <form action="/api/admin/login" method="post">
+    <img src="../assets/logo-teal-white.svg" alt="" style="background:#0b2340;border-radius:10px;padding:0.45rem 0.6rem">
+    <h1>後台登入</h1>
+    <p>登入後可以查看、修改與結案前台送來的詢價。</p>
+    <p class="bad" id="error" hidden>帳號或密碼不正確。</p>
+    <p class="bad" id="locked" hidden>嘗試太多次，請十分鐘後再登入。</p>
+    <label>帳號<input name="username" autocomplete="username" required></label>
+    <label>密碼<input name="password" type="password" autocomplete="current-password" required></label>
+    <button type="submit">登入</button>
+    <a href="../inquire.html">回到前台詢價</a>
+  </form>
+  <script>
+    const params = new URLSearchParams(location.search);
+    document.querySelector("#error").hidden = params.get("error") !== "1";
+    document.querySelector("#locked").hidden = params.get("error") !== "locked";
+  </script>
+</body>
+</html>

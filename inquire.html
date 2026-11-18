@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>詢價 | Northgo</title>
+  <style>
+    :root {
+      --navy: #0b2340;
+      --ink: #0a1b33;
+      --cyan: #1ecadf;
+      --cyan-ink: #087f90;
+      --paper: #f3f6f7;
+      --line: #d5e0e4;
+      --muted: #5d6d7c;
+      --bad: #9f1239;
+      --ok: #067647;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--paper);
+      font-family: "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      line-height: 1.5;
+    }
+    a { color: var(--cyan-ink); }
+    header {
+      background: linear-gradient(165deg, #07182c, var(--navy) 55%, #102c4d);
+      color: #fff;
+      padding: 1.25rem 1.25rem 2rem;
+    }
+    .wrap { width: min(760px, 100%); margin: 0 auto; }
+    .brand { display: flex; justify-content: space-between; gap: 1rem; align-items: center; margin-bottom: 1.5rem; }
+    .brand img { height: 32px; width: auto; }
+    .brand a { color: #fff; }
+    h1 { margin: 0; font-size: clamp(2rem, 6vw, 3.2rem); letter-spacing: -0.04em; line-height: 1; }
+    header p { margin: 0.8rem 0 0; color: rgba(255,255,255,0.84); }
+    main { padding: 1.25rem; }
+    form, .note {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 1rem;
+      box-shadow: 0 10px 30px rgba(11, 35, 64, 0.08);
+    }
+    .grid { display: grid; gap: 0.8rem; }
+    label { display: grid; gap: 0.35rem; font-weight: 650; }
+    input, select, textarea {
+      width: 100%;
+      min-height: 48px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 0.7rem 0.8rem;
+      font: inherit;
+      color: var(--ink);
+      background: #fff;
+    }
+    textarea { min-height: 140px; resize: vertical; }
+    input:focus, select:focus, textarea:focus { outline: 3px solid rgba(30, 202, 223, 0.45); border-color: var(--cyan-ink); }
+    button, .button {
+      min-height: 48px;
+      border: 0;
+      border-radius: 999px;
+      background: var(--navy);
+      color: #fff;
+      font: inherit;
+      font-weight: 700;
+      padding: 0.7rem 1.2rem;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .note { margin-bottom: 0.8rem; }
+    .note.ok { background: #ecfdf3; color: var(--ok); }
+    .note.bad { background: #fff1f2; color: var(--bad); }
+    .hint { color: var(--muted); font-weight: 400; font-size: 0.92rem; }
+    @media (min-width: 720px) {
+      header, main { padding-inline: 2rem; }
+      form, .note { padding: 1.3rem; }
+      .split { grid-template-columns: 1fr 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <div class="brand">
+        <a href="index.html"><img src="assets/logo-teal-white.svg" alt="Northgo"></a>
+        <a href="admin/login.html">後台</a>
+      </div>
+      <h1>告訴我們你需要什麼。</h1>
+      <p>這份詢價會存進本機後台，供 Northgo 團隊追蹤與回覆。正式站的聯絡頁仍在 NorthGo-w3。</p>
+    </div>
+  </header>
+  <main>
+    <div class="wrap">
+      <p class="note ok" id="sent" hidden>已收到詢價。我們會依你留下的資料跟進。</p>
+      <p class="note bad" id="failed" hidden>有欄位還沒填好，或電子信箱格式不對。請再確認一次。</p>
+      <form class="grid" action="/api/inquiries" method="post" accept-charset="UTF-8">
+        <div class="grid split">
+          <label>名字<input name="first_name" required maxlength="80" autocomplete="given-name"></label>
+          <label>姓氏<input name="last_name" required maxlength="80" autocomplete="family-name"></label>
+        </div>
+        <label>公司<input name="company" required maxlength="120" autocomplete="organization"></label>
+        <div class="grid split">
+          <label>電子信箱<input name="email" type="email" required maxlength="160" autocomplete="email"></label>
+          <label>電話<span class="hint">選填</span><input name="phone" maxlength="40" autocomplete="tel"></label>
+        </div>
+        <div class="grid split">
+          <label>國家或地區<span class="hint">選填</span><input name="country" maxlength="80" autocomplete="country-name"></label>
+          <label>需要的服務
+            <select name="service" required>
+              <option value="">請選擇</option>
+              <option>貨運物流</option>
+              <option>專案物流</option>
+              <option>倉儲物流</option>
+              <option>船務代理</option>
+              <option>其他</option>
+            </select>
+          </label>
+        </div>
+        <label>詢問內容<textarea name="message" required maxlength="4000"></textarea></label>
+        <button type="submit">送出詢價</button>
+      </form>
+    </div>
+  </main>
+  <script>
+    const params = new URLSearchParams(location.search);
+    document.querySelector("#sent").hidden = params.get("sent") !== "1";
+    document.querySelector("#failed").hidden = !params.get("error");
+  </script>
+</body>
+</html>
