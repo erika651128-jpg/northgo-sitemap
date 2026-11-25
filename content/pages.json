@@ -1,0 +1,288 @@
+[
+  {
+    "slug": "home",
+    "section": "home",
+    "path": "/",
+    "status": "live",
+    "sort": 10,
+    "zh": {
+      "title": "首頁",
+      "summary": "品牌主張、四項服務入口，以及為什麼選擇 Northgo。",
+      "points": "為何選擇 Northgo — 值得信賴的專家、靈活方案、以人為本、致力於成功。\n一站式完整解決方案 — 四張服務卡連到各自的服務頁。"
+    },
+    "ja": {
+      "title": "ホーム",
+      "summary": "ブランドの主張、4つのサービス入口、Northgo を選ぶ理由。",
+      "points": "Northgo を選ぶ理由 — 信頼できる専門家、柔軟な提案、人を中心に、成功へのコミット。\nワンストップ — 4枚のサービスカードが各サービスページへ進みます。"
+    },
+    "en": {
+      "title": "Home",
+      "summary": "The brand idea, four service entrances, and why people choose Northgo.",
+      "points": "Why Northgo — Trusted specialists, flexible plans, a human approach, and a commitment to getting it done.\nOne complete solution — Four service cards lead to their own pages."
+    }
+  },
+  {
+    "slug": "freight",
+    "section": "services",
+    "path": "/services/freight-logistics/",
+    "status": "live",
+    "sort": 20,
+    "zh": {
+      "title": "貨運物流",
+      "summary": "海運、空運、陸運與報關，把貨物從起點送到指定地。",
+      "points": "海運 — 整櫃與併櫃的海洋運輸。\n空運 — 時效優先的航空貨物。\n陸運 — 港口、倉庫與內陸點之間的公路運輸。\n報關 — 進出口文件與通關。"
+    },
+    "ja": {
+      "title": "輸送物流",
+      "summary": "海運、航空、陸送、通関まで。貨物を出発地から指定地へ届けます。",
+      "points": "海運 — FCL と LCL の海上輸送。\n航空 — 納期を優先する航空貨物。\n陸送 — 港、倉庫、内陸地点をつなぐトラック輸送。\n通関 — 輸出入書類と通関手続き。"
+    },
+    "en": {
+      "title": "Freight logistics",
+      "summary": "Ocean, air, road, and customs, moving cargo from origin to the place you name.",
+      "points": "Ocean freight — Full containers and consolidated shipments.\nAir freight — When the schedule comes first.\nLand transport — Trucking between ports, warehouses, and inland points.\nCustoms clearance — Import and export documents and clearance."
+    }
+  },
+  {
+    "slug": "project",
+    "section": "services",
+    "path": "/services/project-logistics/",
+    "status": "live",
+    "sort": 30,
+    "zh": {
+      "title": "專案物流",
+      "summary": "交鑰匙專案，從大型設備到最小元件一起規劃運送。",
+      "points": "工程解決方案 — 方法說明與技術文件。\n服務範圍 — 租船與貨運、吊裝重件、路線勘測、多式聯運、報關、即時可視。"
+    },
+    "ja": {
+      "title": "プロジェクト物流",
+      "summary": "大型設備から小さな部品まで、輸送計画ごと引き受けるターンキー案件です。",
+      "points": "エンジニアリング — 手順の説明と技術資料。\n範囲 — 用船と輸送、重量物の吊り上げ、ルート調査、複合輸送、通関、進捗の可視化。"
+    },
+    "en": {
+      "title": "Project logistics",
+      "summary": "Turnkey moves, planned from large equipment down to the smallest component.",
+      "points": "Engineering — Method statements and technical documents.\nScope — Chartering and freight, heavy-lift, route surveys, multimodal transport, customs, and live visibility."
+    }
+  },
+  {
+    "slug": "warehouse",
+    "section": "services",
+    "path": "/services/warehouse-logistics/",
+    "status": "live",
+    "sort": 40,
+    "zh": {
+      "title": "倉儲物流",
+      "summary": "倉庫位置、庫存管理、倉內加值，以及離岸物流。",
+      "points": "戰略位置 — 倉庫怎麼佈點。\n進階庫存管理 — 庫存看得到、管得了。\n加值服務 — 倉內的加值作業。\n離岸物流專長 — 離岸案件的倉儲與配送。"
+    },
+    "ja": {
+      "title": "倉庫物流",
+      "summary": "倉庫の配置、在庫管理、庫内作業、オフショア物流。",
+      "points": "配置 — 倉庫をどこに置くか。\n在庫管理 — 在庫を見て、管理できる状態にする。\n付加価値 — 庫内での加工や仕上げ。\nオフショア — オフショア案件の保管と配送。"
+    },
+    "en": {
+      "title": "Warehouse logistics",
+      "summary": "Where the warehouses sit, how inventory is managed, value-added work, and offshore logistics.",
+      "points": "Strategic locations — How the warehouse network is placed.\nInventory — Stock you can see and manage.\nValue-added services — Work done inside the warehouse.\nOffshore logistics — Storage and distribution for offshore projects."
+    }
+  },
+  {
+    "slug": "agency",
+    "section": "services",
+    "path": "/services/shipping-agency/",
+    "status": "live",
+    "sort": 50,
+    "zh": {
+      "title": "船務代理",
+      "summary": "港口作業、船員與後勤，以及船東在港時的代表。",
+      "points": "港口作業 — 靠泊與港內協調。\n船員與後勤 — 船員相關支援。\n船東代表 — 保護與代表船東。"
+    },
+    "ja": {
+      "title": "船舶代理店",
+      "summary": "港湾作業、船員と後方支援、船主の港での代理人。",
+      "points": "港湾作業 — 着岸と港内の調整。\n船員と後方支援 — 船員に関するサポート。\n船主代理 — 船主を守り、港で代理します。"
+    },
+    "en": {
+      "title": "Shipping agency",
+      "summary": "Port work, crew and husbandry, and representation for the owner while the ship is in port.",
+      "points": "Port operations — Berthing and coordination inside the port.\nCrew and husbandry — Support around the crew.\nOwner’s agent — Protect and represent the owner."
+    }
+  },
+  {
+    "slug": "about",
+    "section": "company",
+    "path": "/about/",
+    "status": "live",
+    "sort": 60,
+    "zh": {
+      "title": "關於我們",
+      "summary": "歡迎認識 Northgo。願景是成為最受信賴的物流名字。",
+      "points": "我們的願景 — 成為最受信賴的物流名字。\n我們的使命 — 讓物流變得輕鬆。\n我們的價值觀 — 以客戶為中心、誠信與透明、創新與卓越、永續與責任。\n我們的故事 — 改變了什麼、什麼沒變。"
+    },
+    "ja": {
+      "title": "会社概要",
+      "summary": "Northgo の紹介です。目指すのは、最も信頼される物流の名前です。",
+      "points": "ビジョン — 最も信頼される物流の名前になる。\nミッション — 物流をわかりやすくする。\n価値観 — 顧客中心、誠実さと透明性、革新と卓越、持続と責任。\nストーリー — 変わったこと、変わらないこと。"
+    },
+    "en": {
+      "title": "About us",
+      "summary": "Meet Northgo. The aim is to be the logistics name people trust most.",
+      "points": "Vision — Become the most trusted name in logistics.\nMission — Make logistics feel straightforward.\nValues — Customers first, honesty and transparency, innovation and care, sustainability and responsibility.\nStory — What changed, and what did not."
+    }
+  },
+  {
+    "slug": "locations",
+    "section": "company",
+    "path": "/locations/",
+    "status": "live",
+    "sort": 70,
+    "zh": {
+      "title": "據點",
+      "summary": "全球據點集中在這一頁。篩選台灣、日本、東南亞、美洲、亞太，篩選不是獨立網址。",
+      "points": "台北總部 — 民生東路三段 10 號 7 樓。\n台中、高雄 — 台灣另外兩個辦公室。\n東京、大阪 — 日本。\n胡志明市、洛杉磯 — 東南亞與美洲。"
+    },
+    "ja": {
+      "title": "拠点",
+      "summary": "世界の拠点を1ページにまとめています。台湾、日本、東南アジア、米州、アジア太平洋で絞り込めます。絞り込みは別URLではありません。",
+      "points": "台北本社 — 民生東路三段 10 号 7 階。\n台中、高雄 — 台湾のほかの2オフィス。\n東京、大阪 — 日本。\nホーチミン、ロサンゼルス — 東南アジアと米州。"
+    },
+    "en": {
+      "title": "Locations",
+      "summary": "The offices share one page. Filters cover Taiwan, Japan, Southeast Asia, the Americas, and Asia-Pacific. A filter is not its own address.",
+      "points": "Taipei headquarters — 7F, No. 10, Section 3, Minsheng East Road.\nTaichung and Kaohsiung — The other two offices in Taiwan.\nTokyo and Osaka — Japan.\nHo Chi Minh City and Los Angeles — Southeast Asia and the Americas."
+    }
+  },
+  {
+    "slug": "news",
+    "section": "company",
+    "path": "/news/",
+    "status": "wait",
+    "sort": 80,
+    "zh": {
+      "title": "最新消息",
+      "summary": "頁面可以閱讀。目前還沒有單篇文章，內容是即將推出的公司消息與產業觀點。",
+      "points": "即將推出 — 之後的文章會加在這一頁，每一篇都可以用三種語言維護。"
+    },
+    "ja": {
+      "title": "ニュース",
+      "summary": "ページは読めます。個別の記事はまだなく、会社の知らせと業界の視点を準備しています。",
+      "points": "近日公開 — 記事はこのページに追加され、3言語それぞれで管理できます。"
+    },
+    "en": {
+      "title": "News",
+      "summary": "The page is readable. There is no article yet. Company news and industry notes are still being prepared.",
+      "points": "Coming soon — Later articles are added on this page, and each one can be kept in all three languages."
+    }
+  },
+  {
+    "slug": "contact",
+    "section": "contact",
+    "path": "/contact/",
+    "status": "live",
+    "sort": 90,
+    "zh": {
+      "title": "聯絡我們",
+      "summary": "駕馭複雜，交付簡單。詢價直接留在這個網站。",
+      "points": "詢價表單 — 告訴我們你需要什麼，案件會進後台。\n當地辦公室 — 想直接聯絡，請看據點頁，而不是把辦公室清單塞在這一頁。"
+    },
+    "ja": {
+      "title": "お問い合わせ",
+      "summary": "複雑な手配を、シンプルな引き渡しに。見積依頼はこのサイトに残ります。",
+      "points": "見積フォーム — 必要なことを書いてください。案件は管理画面に入ります。\n現地オフィス — 直接連絡したいときは拠点ページを開きます。"
+    },
+    "en": {
+      "title": "Contact",
+      "summary": "Handle the complexity, deliver something simple. The inquiry stays on this site.",
+      "points": "Inquiry form — Tell us what you need. The case is stored for the team.\nLocal offices — To reach an office directly, open Locations rather than a second list on this page."
+    }
+  },
+  {
+    "slug": "privacy",
+    "section": "legal",
+    "path": "/legal/privacy-policy/",
+    "status": "live",
+    "sort": 100,
+    "zh": {
+      "title": "隱私權政策",
+      "summary": "說明這個網站如何處理你留下的姓名、公司、信箱與詢價內容。詢價只供 Northgo 團隊追蹤與回覆。",
+      "points": "收集什麼 — 名字、公司、電子信箱、電話、國家、服務與訊息。\n用來做什麼 — 回覆詢價與案件追蹤，不用於另外出售名單。"
+    },
+    "ja": {
+      "title": "プライバシーポリシー",
+      "summary": "このサイトが、氏名、会社、メール、見積内容をどう扱うかを説明します。見積は Northgo の追跡と返信にだけ使います。",
+      "points": "集めるもの — 氏名、会社、メール、電話、国、サービス、メッセージ。\n用途 — 見積への返信と案件管理。名簿を別に販売することはありません。"
+    },
+    "en": {
+      "title": "Privacy policy",
+      "summary": "How this site handles the name, company, email, and message you leave. An inquiry is used by the Northgo team to follow up and reply.",
+      "points": "What is collected — Name, company, email, phone, country, service, and message.\nWhat it is for — Replying to the inquiry and tracking the case. The list is not sold."
+    }
+  },
+  {
+    "slug": "terms",
+    "section": "legal",
+    "path": "/legal/terms/",
+    "status": "live",
+    "sort": 110,
+    "zh": {
+      "title": "服務條款",
+      "summary": "使用這個網站地圖與詢價表單的基本約定。正式報價與承運仍以 Northgo 後續書面內容為準。",
+      "points": "詢價不是契約 — 送出表單是邀請回覆，還沒有成立承運契約。\n內容維護 — 頁面文案可由後台更新，三種語言可能先後修改。"
+    },
+    "ja": {
+      "title": "利用規約",
+      "summary": "このサイトマップと見積フォームの基本的な約束です。正式な見積と輸送契約は、その後の書面が優先します。",
+      "points": "送信は契約ではない — フォームは返信の依頼であり、輸送契約そのものではありません。\n文案 — ページは管理画面で更新され、3言語は別々のタイミングで直ることがあります。"
+    },
+    "en": {
+      "title": "Terms of use",
+      "summary": "The basic terms for this sitemap and inquiry form. A formal quote and any carriage still follow the written terms Northgo sends later.",
+      "points": "An inquiry is not a contract — Sending the form asks for a reply. It does not create a contract of carriage.\nCopy — Pages can be updated in admin, and the three languages may be edited at different times."
+    }
+  },
+  {
+    "slug": "cookies",
+    "section": "legal",
+    "path": "/legal/cookie-policy/",
+    "status": "live",
+    "sort": 120,
+    "zh": {
+      "title": "Cookie 政策",
+      "summary": "這個網站用瀏覽器記住你選的語言，方便下次打開仍是同一種語言。",
+      "points": "語系 — 存在這個瀏覽器的 localStorage，鍵名是 northgo-lang。\n登入 — 後台另有登入用的 session cookie，前台閱讀頁不會設定它。"
+    },
+    "ja": {
+      "title": "Cookie ポリシー",
+      "summary": "このサイトは、選んだ言語をブラウザに覚えさせ、次に開いたときも同じ言語にします。",
+      "points": "言語 — このブラウザの localStorage、キー名は northgo-lang。\nログイン — 管理画面だけが session cookie を使います。閲覧ページでは設定しません。"
+    },
+    "en": {
+      "title": "Cookie policy",
+      "summary": "This site remembers the language you picked, so the next visit opens in the same language.",
+      "points": "Language — Stored in this browser’s localStorage under the key northgo-lang.\nSign-in — Only the admin uses a session cookie. Reading a public page does not set one."
+    }
+  },
+  {
+    "slug": "disclaimer",
+    "section": "legal",
+    "path": "/legal/disclaimer/",
+    "status": "live",
+    "sort": 130,
+    "zh": {
+      "title": "免責聲明",
+      "summary": "這裡的頁面用來說明服務範圍與讓三種語言可讀。運價、船期與承運承諾不以此頁為準。",
+      "points": "不是報價 — 頁面上的服務說明不是即時運價。\n外站 — 原始 Northgo 網站的部分英文路徑可能打不開，請以本站這三種語言的頁面為準。"
+    },
+    "ja": {
+      "title": "免責事項",
+      "summary": "これらのページはサービス範囲の説明と、3言語で読めるようにするためのものです。運賃、スケジュール、輸送の確約は別の書面が優先します。",
+      "points": "見積ではない — ページの説明はリアルタイムの運賃ではありません。\n外部サイト — 元の Northgo サイトの一部英語URLは開けないことがあります。読める文章はこのサイトの3言語を見てください。"
+    },
+    "en": {
+      "title": "Disclaimer",
+      "summary": "These pages explain the scope and stay readable in three languages. Rates, schedules, and any promise of carriage follow a later written quote.",
+      "points": "Not a quote — The service description is not a live freight rate.\nThe original site — Some English addresses on the original Northgo site do not open. Read the three languages published here."
+    }
+  }
+]

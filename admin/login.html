@@ -50,6 +50,16 @@
     }
     .bad { color: var(--bad); }
     a { color: #087f90; }
+    .version {
+      justify-self: start;
+      color: #0b5f66;
+      background: #e8f8f7;
+      border: 1px solid #9ad7d4;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 700;
+      padding: 0.2rem 0.65rem;
+    }
   </style>
 </head>
 <body>
@@ -58,15 +68,18 @@
     <h1>後台登入</h1>
     <p>登入後可以查看、修改與結案前台送來的詢價。</p>
     <p class="bad" id="error" hidden>帳號或密碼不正確。</p>
+    <p class="bad" id="disabled" hidden>這個帳號已停用。</p>
     <p class="bad" id="locked" hidden>嘗試太多次，請十分鐘後再登入。</p>
     <label>帳號<input name="username" autocomplete="username" required></label>
     <label>密碼<input name="password" type="password" autocomplete="current-password" required></label>
     <button type="submit">登入</button>
     <a href="../inquire.html">回到前台詢價</a>
+    <p class="version">版本 2026.11.25</p>
   </form>
   <script>
     const params = new URLSearchParams(location.search);
     document.querySelector("#error").hidden = params.get("error") !== "1";
+    document.querySelector("#disabled").hidden = params.get("error") !== "disabled";
     document.querySelector("#locked").hidden = params.get("error") !== "locked";
   </script>
 </body>

@@ -1,0 +1,104 @@
+{
+  "zh": {
+    "htmlLang": "zh-Hant",
+    "kicker": "HTML Sitemap · RWD",
+    "h1": "讓物流地圖在全球流通無阻",
+    "lede": "這份網站地圖本身可以用繁體中文、日文或英文閱讀。切換語系會改寫本站頁面，不必再跳到打不開的外站內頁。",
+    "statPages": "可閱讀頁面",
+    "statLangs": "可切換語系：繁中、日文、英文",
+    "statOffices": "辦公室，集中在據點頁",
+    "statSwitch": "使用者可自行切換，後台可維護",
+    "search": "搜尋頁面、路徑或區塊",
+    "count": "{n} 個節點符合",
+    "empty": "沒有符合的頁面。",
+    "findingsTitle": "這版站怎麼閱讀",
+    "findings": [
+      "右上角可切換繁體中文、日文、英文。三種語言都在這個網站上，可以直接閱讀。",
+      "每一張卡片連到本站的頁面。後台的「前台頁面」可以新增、修改或刪除任一語系的內容。",
+      "服務分成貨運、專案、倉儲、船代。公司頁有關於、據點與最新消息。",
+      "詢價表單跟語系一起切換，送出的案件會記下是用哪一種語言填的。"
+    ],
+    "jumpsLabel": "地圖分區",
+    "sections": {
+      "home": { "title": "首頁", "intro": "品牌主張、四項服務入口，以及為什麼選擇 Northgo。" },
+      "services": { "title": "服務", "intro": "四個獨立頁面。細項寫在同一頁，沒有再往下的網址。" },
+      "company": { "title": "公司", "intro": "關於、據點、最新消息都是獨立頁面。" },
+      "contact": { "title": "聯絡", "intro": "可以在這個網站直接填詢價，或看各地辦公室。" },
+      "legal": { "title": "法律", "intro": "四份法律文件都有中文、日文、英文可讀版本。" }
+    },
+    "badges": { "live": "可閱讀", "anchor": "頁內段落", "wait": "即將推出", "note": "說明" },
+    "footer": "版本 2026.11.25。頁面文案存在後台，三種語言可以各自修改。",
+    "inquire": "前台詢價",
+    "admin": "後台登入",
+    "back": "回到網站地圖",
+    "onThisSite": "本站頁面"
+  },
+  "ja": {
+    "htmlLang": "ja",
+    "kicker": "HTML Sitemap · RWD",
+    "h1": "物流の地図を、世界中で滞りなく。",
+    "lede": "このサイトマップは繁体字中国語、日本語、英語で読めます。言語を切り替えると、このサイトのページがその言語で開きます。",
+    "statPages": "読めるページ",
+    "statLangs": "切り替え：繁体字・日本語・英語",
+    "statOffices": "オフィス。拠点ページにまとめています",
+    "statSwitch": "利用者が切り替え、管理画面で更新できます",
+    "search": "ページ、パス、項目を検索",
+    "count": "{n} 件が一致",
+    "empty": "一致するページがありません。",
+    "findingsTitle": "この版の読み方",
+    "findings": [
+      "右上で繁体字中国語、日本語、英語を切り替えられます。3言語ともこのサイト上で読めます。",
+      "各カードはこのサイトのページへ進みます。管理画面の「前台ページ」で、言語ごとに追加・編集・削除できます。",
+      "サービスは輸送、プロジェクト、倉庫、船舶代理です。会社ページには会社概要、拠点、ニュースがあります。",
+      "問い合わせフォームも言語に合わせて切り替わり、送信言語が記録されます。"
+    ],
+    "jumpsLabel": "区画",
+    "sections": {
+      "home": { "title": "ホーム", "intro": "ブランドの主張、4つのサービス入口、Northgo を選ぶ理由。" },
+      "services": { "title": "サービス", "intro": "4つの独立ページ。詳細はそのページ内の見出しです。" },
+      "company": { "title": "会社", "intro": "会社概要、拠点、ニュースはそれぞれ独立したページです。" },
+      "contact": { "title": "連絡", "intro": "このサイトで見積依頼を送るか、各オフィスを確認できます。" },
+      "legal": { "title": "法務", "intro": "4つの法務文書は中国語、日本語、英語で読めます。" }
+    },
+    "badges": { "live": "読める", "anchor": "ページ内", "wait": "近日公開", "note": "説明" },
+    "footer": "バージョン 2026.11.25。ページ文案は管理画面にあり、3言語を別々に編集できます。",
+    "inquire": "見積依頼",
+    "admin": "管理画面",
+    "back": "サイトマップへ戻る",
+    "onThisSite": "このサイトのページ"
+  },
+  "en": {
+    "htmlLang": "en",
+    "kicker": "HTML Sitemap · RWD",
+    "h1": "A logistics map that moves freely worldwide.",
+    "lede": "This sitemap can be read in Traditional Chinese, Japanese, or English. Switching language opens this site’s own pages, so you are not sent to a missing page.",
+    "statPages": "readable pages",
+    "statLangs": "switch among Chinese, Japanese, and English",
+    "statOffices": "offices, collected on the locations page",
+    "statSwitch": "visitors switch; the admin can edit each language",
+    "search": "Search pages, paths, or sections",
+    "count": "{n} matches",
+    "empty": "No pages match.",
+    "findingsTitle": "How to read this version",
+    "findings": [
+      "Use the switcher to choose Traditional Chinese, Japanese, or English. All three are readable on this site.",
+      "Each card opens a page on this site. In admin, Front pages lets you add, edit, or delete a page in any language.",
+      "Services are freight, project cargo, warehousing, and shipping agency. Company pages cover about, locations, and news.",
+      "The inquiry form follows the selected language, and the submission records which language was used."
+    ],
+    "jumpsLabel": "Sections",
+    "sections": {
+      "home": { "title": "Home", "intro": "The brand idea, four service entrances, and why people choose Northgo." },
+      "services": { "title": "Services", "intro": "Four standalone pages. The details are headings on the same page." },
+      "company": { "title": "Company", "intro": "About, locations, and news are separate pages." },
+      "contact": { "title": "Contact", "intro": "Send an inquiry on this site, or read the office list." },
+      "legal": { "title": "Legal", "intro": "Four legal documents are readable in Chinese, Japanese, and English." }
+    },
+    "badges": { "live": "Readable", "anchor": "On this page", "wait": "Coming soon", "note": "Note" },
+    "footer": "Version 2026.11.25. Page copy lives in the admin, and each language can be edited on its own.",
+    "inquire": "Inquiry",
+    "admin": "Admin",
+    "back": "Back to the sitemap",
+    "onThisSite": "Page on this site"
+  }
+}

@@ -47,11 +47,25 @@
     }
     .skip:focus { top: 0.75rem; }
     .hero {
+      position: relative;
       background:
-        radial-gradient(1200px 420px at 90% -10%, rgba(30, 202, 223, 0.28), transparent 55%),
-        linear-gradient(165deg, #07182c 0%, var(--navy) 48%, #102c4d 100%);
+        linear-gradient(100deg, rgba(7, 24, 44, 0.55) 0%, rgba(7, 24, 44, 0.18) 46%, rgba(7, 24, 44, 0.05) 100%),
+        url("assets/shipping/hero-ship.jpg") center 38% / cover no-repeat;
       color: #fff;
-      padding: 1.25rem 1.25rem 2.5rem;
+      padding: 1.25rem 1.25rem 4.6rem;
+    }
+    .hero::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background:
+        radial-gradient(520px 280px at 18% 0%, rgba(255, 244, 214, 0.42), transparent 70%),
+        radial-gradient(680px 360px at 82% 18%, rgba(180, 230, 255, 0.28), transparent 68%);
+    }
+    .hero-inner { position: relative; z-index: 1; }
+    .hero h1, .hero .lede, .hero .kicker, .hero .brand small {
+      text-shadow: 0 2px 16px rgba(7, 24, 44, 0.45);
     }
     .hero-inner, .wrap { width: min(1120px, 100%); margin-inline: auto; }
     .brand {
@@ -77,7 +91,7 @@
       line-height: 0.98;
       letter-spacing: -0.045em;
       font-weight: 650;
-      max-width: 14ch;
+      max-width: 8.2em;
     }
     .lede {
       max-width: 44rem;
@@ -93,7 +107,7 @@
       margin-top: 1.75rem;
     }
     .stat {
-      background: rgba(255,255,255,0.08);
+      background: rgba(7, 24, 44, 0.46);
       border: 1px solid rgba(255,255,255,0.12);
       border-radius: 14px;
       padding: 0.9rem 1rem;
@@ -161,7 +175,31 @@
       border: 1px solid var(--line);
       border-radius: var(--radius);
       box-shadow: var(--shadow);
+      overflow: hidden;
     }
+    .fleet {
+      width: min(1120px, calc(100% - 2.5rem));
+      margin: -2.4rem auto 0;
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.7rem;
+    }
+    .fleet figure { position: relative; margin: 0; background: #16324f; border-radius: 16px; overflow: hidden; box-shadow: var(--shadow); }
+    .fleet img, .section-photo, .scene-thumb {
+      filter: brightness(1.22) contrast(1.06) saturate(1.12);
+    }
+    .fleet img { width: 100%; height: 132px; object-fit: cover; }
+    .fleet figure::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: linear-gradient(145deg, rgba(255, 248, 230, 0.38), transparent 46%);
+    }
+    .fleet figcaption { position: relative; color: #fff; font-size: 0.82rem; font-weight: 650; padding: 0.45rem 0.75rem 0.6rem; background: rgba(11, 35, 64, 0.72); }
+    .section-photo { width: calc(100% + 2rem); max-width: none; height: 168px; object-fit: cover; margin: -1rem -1rem 0.9rem; }
     .findings { padding: 1.1rem 1.15rem 1rem; margin-bottom: 1rem; }
     .findings h2, .branch h2 { margin: 0 0 0.35rem; font-size: 1.25rem; letter-spacing: -0.03em; }
     .findings ul { margin: 0.4rem 0 0.9rem; padding-left: 1.1rem; }
@@ -187,6 +225,8 @@
     }
     .node a.page-link { font-weight: 700; text-decoration: none; color: var(--navy); }
     .node a.page-link:hover { color: var(--cyan-ink); }
+    .node.has-scene { display: grid; grid-template-columns: 96px 1fr; gap: 0.75rem; align-items: start; }
+    .scene-thumb { width: 96px; height: 76px; object-fit: cover; border-radius: 10px; }
     .path {
       font-family: Consolas, "Cascadia Mono", monospace;
       font-size: 0.82rem;
@@ -219,6 +259,7 @@
       background: var(--paper);
       border: 1px dashed var(--line);
     }
+    .empty:not([hidden]) { display: block; }
     footer.colophon {
       width: min(1120px, 100%);
       margin: 0 auto;
@@ -227,11 +268,18 @@
       font-size: 0.92rem;
     }
     @media (min-width: 720px) {
-      .hero { padding: 1.5rem 2rem 3rem; }
+      .hero { padding: 1.5rem 2rem 5rem; }
       .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
       .toolbar-inner, main, footer.colophon { padding-inline: 2rem; }
       .findings, .branch { padding: 1.25rem 1.4rem 1.3rem; }
+      .section-photo { width: calc(100% + 2.8rem); margin: -1.25rem -1.4rem 0.95rem; height: 196px; }
+      .fleet { grid-template-columns: repeat(4, 1fr); }
+      .fleet img { height: 148px; }
       .sections { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 640px) {
+      .node.has-scene { grid-template-columns: 1fr; }
+      .scene-thumb { width: 100%; height: 140px; }
     }
     @media (min-width: 1040px) {
       .toolbar-inner {
@@ -252,19 +300,37 @@
         <a href="https://gillian-666.github.io/NorthGo-w3/zh-tw/">
           <img src="assets/logo-teal-white.svg" alt="Northgo">
         </a>
-        <small>整理日期 2026-11-18</small>
+        <small id="version-label">版本 2026.11.25</small>
       </div>
-      <p class="kicker">HTML Sitemap · RWD</p>
-      <h1>讓物流的地圖變得輕鬆。</h1>
-      <p class="lede">依你存下來的「Northgo | 讓物流變得輕鬆」與線上站 <a href="https://gillian-666.github.io/NorthGo-w3/zh-tw/">gillian-666.github.io/NorthGo-w3</a> 整理。旁邊的 <code>_files</code> 是瀏覽器存網頁時的 CSS、JS 與 logo，不是一頁一檔的網站。</p>
+      <p class="kicker" id="kicker">HTML Sitemap · RWD</p>
+      <h1 id="hero-title">讓物流地圖在全球流通無阻</h1>
+      <p class="lede" id="hero-lede">這份網站地圖本身可以用繁體中文、日文或英文閱讀。</p>
       <div class="stats">
-        <div class="stat"><b>39</b><span>可連線頁面（13 路徑 × 3 語系）</span></div>
-        <div class="stat"><b>3</b><span>可用語系：繁中、日文、越南文</span></div>
-        <div class="stat"><b>7</b><span>辦公室，集中在據點頁</span></div>
-        <div class="stat"><b>1</b><span>英文內頁在 sitemap 裡，但目前 404</span></div>
+        <div class="stat"><b id="stat-pages">13</b><span id="stat-pages-label">可閱讀頁面</span></div>
+        <div class="stat"><b>3</b><span id="stat-langs">可切換語系：繁中、日文、英文</span></div>
+        <div class="stat"><b>7</b><span id="stat-offices">辦公室，集中在據點頁</span></div>
+        <div class="stat"><b id="stat-switch">CRUD</b><span id="stat-switch-label">使用者可自行切換，後台可維護</span></div>
       </div>
     </div>
   </header>
+  <section class="fleet" aria-label="航運畫面">
+    <figure>
+      <img src="assets/shipping/port-containers.jpg" alt="" id="shot-freight">
+      <figcaption id="cap-freight">港區貨櫃</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/shipping/heavy-lift.jpg" alt="" id="shot-project">
+      <figcaption id="cap-project">重件吊裝</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/shipping/warehouse-harbor.jpg" alt="" id="shot-warehouse">
+      <figcaption id="cap-warehouse">港邊倉庫</figcaption>
+    </figure>
+    <figure>
+      <img src="assets/shipping/harbor-berth.jpg" alt="" id="shot-harbor">
+      <figcaption id="cap-harbor">靠泊港口</figcaption>
+    </figure>
+  </section>
 
   <div class="toolbar">
     <div class="toolbar-inner">
@@ -273,10 +339,10 @@
         <input class="search" id="q" type="search" placeholder="搜尋頁面、路徑或區塊" autocomplete="off">
       </label>
       <div class="tools-side">
-        <div class="langs" role="group" aria-label="語系路徑">
-          <button type="button" data-prefix="/zh-tw" aria-pressed="true">繁體中文</button>
-          <button type="button" data-prefix="/ja" aria-pressed="false">日本語</button>
-          <button type="button" data-prefix="/vi" aria-pressed="false">Tiếng Việt</button>
+        <div class="langs" role="group" aria-label="語系">
+          <button type="button" data-lang="zh" aria-pressed="true">繁體中文</button>
+          <button type="button" data-lang="ja" aria-pressed="false">日本語</button>
+          <button type="button" data-lang="en" aria-pressed="false">English</button>
         </div>
         <p class="count" id="count" aria-live="polite">節點載入中</p>
       </div>
@@ -286,272 +352,164 @@
   <main id="map">
     <div class="wrap">
       <section class="findings">
-        <h2>這版站怎麼組織</h2>
-        <ul>
-          <li>選單分三組：服務（貨運、專案、倉儲、船代）、公司（關於、據點、最新消息、聯絡）、法律條款。</li>
-          <li>據點已獨立成頁，不再只是聯絡頁的錨點。聯絡頁的詢價表單錨點是 <code>#enquiry</code>。</li>
-          <li>最新消息頁面存在，內容是「即將推出」，還沒有文章網址。</li>
-          <li><code>sitemap.xml</code> 有列出英文路徑，例如 <code>/about</code>。實測只有語系首頁以外的英文網址回 404；網站根目錄 <code>/</code> 有回應，但是空白殼。</li>
-        </ul>
-        <nav class="jumps" aria-label="地圖分區">
-          <a href="#home">首頁</a>
-          <a href="#services">服務</a>
-          <a href="#company">公司</a>
-          <a href="#contact">聯絡</a>
-          <a href="#legal">法律</a>
-        </nav>
-        <p class="empty" id="empty">沒有符合的頁面。</p>
+        <h2 id="findings-title">這版站怎麼閱讀</h2>
+        <ul id="findings-list"></ul>
+        <nav class="jumps" id="jumps" aria-label="地圖分區"></nav>
+        <p class="empty" id="empty" hidden>沒有符合的頁面。</p>
       </section>
-
-      <div class="map">
-        <section class="branch" id="home" data-block>
-          <header>
-            <h2>首頁</h2>
-            <p>存檔頁的主標題是「讓物流變得輕鬆。」日文為「物流をシンプルに。」越南文為「Làm logistics trở nên dễ dàng.」</p>
-          </header>
-          <ol class="tree">
-            <li class="node" data-node data-path="/" data-status="live">
-              <div class="node-top">
-                <a class="page-link" href="https://gillian-666.github.io/NorthGo-w3/zh-tw/">首頁</a>
-                <span class="path"></span>
-              </div>
-              <p class="desc">品牌主張、四項服務入口，以及為什麼選擇 Northgo。</p>
-              <div class="badges"><span class="badge live">可連線</span></div>
-              <ul class="sections">
-                <li data-node data-path="/#why-northgo" data-status="anchor">
-                  <strong><a class="page-link" href="https://gillian-666.github.io/NorthGo-w3/zh-tw/#why-northgo">為何選擇 Northgo</a></strong>
-                  <span class="path"></span>
-                  <span>錨點。值得信賴的專家、靈活方案、以人為本、致力於成功。</span>
-                </li>
-                <li><strong>一站式完整解決方案</strong><span>四張服務卡連到各自的服務頁。</span></li>
-              </ul>
-            </li>
-          </ol>
-        </section>
-
-        <section class="branch wide" id="services" data-block>
-          <header>
-            <h2>服務</h2>
-            <p>四個獨立頁面。細項是頁內標題，沒有下一層網址。</p>
-          </header>
-          <ol class="tree">
-            <li class="node" data-node data-path="/services/freight-logistics/" data-status="live">
-              <div class="node-top">
-                <a class="page-link" href="https://gillian-666.github.io/NorthGo-w3/zh-tw/services/freight-logistics/">貨運物流</a>
-                <span class="path"></span>
-              </div>
-              <p class="desc">Freight Logistics。海運、空運、陸運、報關。</p>
-              <div class="badges"><span class="badge live">可連線</span></div>
-              <ul class="sections">
-                <li><strong>海運</strong><span>Ocean freight。</span></li>
-                <li><strong>空運</strong><span>Air freight。</span></li>
-                <li><strong>陸運</strong><span>Land transport。</span></li>
-                <li><strong>報關</strong><span>Customs clearance。</span></li>
-              </ul>
-            </li>
-            <li class="node" data-node data-path="/services/project-logistics/" data-status="live">
-              <div class="node-top">
-                <a class="page-link" href="https://gillian-666.github.io/NorthGo-w3/zh-tw/services/project-logistics/">專案物流</a>
-                <span class="path"></span>
-              </div>
-              <p class="desc">交鑰匙專案，從大型設備到最小元件。</p>
-              <div class="badges"><span class="badge live">可連線</span></div>
-              <ul class="sections">
-                <li><strong>工程解決方案</strong><span>方法說明與技術文件。</span></li>
-                <li><strong>服務範圍</strong><span>租船與貨運、吊裝重件、路線勘測、多式聯運、報關、即時可視。</span></li>
-              </ul>
-            </li>
-            <li class="node" data-node data-path="/services/warehouse-logistics/" data-status="live">
-              <div class="node-top">
-                <a class="page-link" href="https://gillian-666.github.io/NorthGo-w3/zh-tw/services/warehouse-logistics/">倉儲物流</a>
-                <span class="path"></span>
-              </div>
-              <p class="desc">Warehouse Logistics。</p>
-              <div class="badges"><span class="badge live">可連線</span></div>
-              <ul class="sections">
-                <li><strong>戰略位置</strong><span>倉庫佈點。</span></li>
-                <li><strong>進階庫存管理</strong><span>庫存可視與管理。</span></li>
-                <li><strong>加值服務</strong><span>倉內加值作業。</span></li>
-                <li><strong>離岸物流專長</strong><span>Offshore logistics。</span></li>
-              </ul>
-            </li>
-            <li class="node" data-node data-path="/services/shipping-agency/" data-status="live">
-              <div class="node-top">
-                <a class="page-link" href="https://gillian-666.github.io/NorthGo-w3/zh-tw/services/shipping-agency/">船務代理</a>
-                <span class="path"></span>
-              </div>
-              <p class="desc">Shipping Agency。</p>
-              <div class="badges"><span class="badge live">可連線</span></div>
-              <ul class="sections">
-                <li><strong>港口作業</strong><span>靠泊與港內協調。</span></li>
-                <li><strong>船員與後勤</strong><span>船員相關支援。</span></li>
-                <li><strong>船東代表</strong><span>保護與代表船東。</span></li>
-              </ul>
-            </li>
-          </ol>
-        </section>
-
-        <section class="branch" id="company" data-block>
-          <header>
-            <h2>公司</h2>
-            <p>關於、據點、最新消息都是獨立頁面。</p>
-          </header>
-          <ol class="tree">
-            <li class="node" data-node data-path="/about/" data-status="live">
-              <div class="node-top">
-                <a class="page-link" href="https://gillian-666.github.io/NorthGo-w3/zh-tw/about/">關於我們</a>
-                <span class="path"></span>
-              </div>
-              <p class="desc">歡迎認識 Northgo。</p>
-              <div class="badges"><span class="badge live">可連線</span></div>
-              <ul class="sections">
-                <li><strong>我們的願景</strong><span>成為最受信賴的物流名字。</span></li>
-                <li><strong>我們的使命</strong><span>讓物流變得輕鬆。</span></li>
-                <li><strong>我們的價值觀</strong><span>以客戶為中心、誠信與透明、創新與卓越、永續與責任。</span></li>
-                <li><strong>我們的故事</strong><span>改變了什麼、什麼沒變。</span></li>
-              </ul>
-            </li>
-            <li class="node" data-node data-path="/locations/" data-status="live">
-              <div class="node-top">
-                <a class="page-link" href="https://gillian-666.github.io/NorthGo-w3/zh-tw/locations/">據點</a>
-                <span class="path"></span>
-              </div>
-              <p class="desc">我們的全球據點。頁內可篩選台灣、日本、東南亞、美洲、亞太，篩選不是獨立網址。</p>
-              <div class="badges"><span class="badge live">可連線</span></div>
-              <ul class="sections">
-                <li><strong>台北總部</strong><span>民生東路三段 10 號 7 樓。</span></li>
-                <li><strong>台中、高雄</strong><span>台灣另外兩個辦公室。</span></li>
-                <li><strong>東京、大阪</strong><span>日本。</span></li>
-                <li><strong>胡志明市、洛杉磯</strong><span>東南亞與美洲。</span></li>
-              </ul>
-            </li>
-            <li class="node wait" data-node data-path="/news/" data-status="live">
-              <div class="node-top">
-                <a class="page-link" href="https://gillian-666.github.io/NorthGo-w3/zh-tw/news/">最新消息</a>
-                <span class="path"></span>
-              </div>
-              <p class="desc">頁面可開啟。內文是「即將推出。敬請期待公司消息與產業觀點。」沒有單篇文章。</p>
-              <div class="badges"><span class="badge wait">空狀態</span></div>
-            </li>
-          </ol>
-        </section>
-
-        <section class="branch" id="contact" data-block>
-          <header>
-            <h2>聯絡</h2>
-            <p>選單的「立即詢價」進詢價錨點。頁內再連向據點頁。</p>
-          </header>
-          <ol class="tree">
-            <li class="node" data-node data-path="/contact/" data-status="live">
-              <div class="node-top">
-                <a class="page-link" href="https://gillian-666.github.io/NorthGo-w3/zh-tw/contact/">聯絡我們</a>
-                <span class="path"></span>
-              </div>
-              <p class="desc">駕馭複雜，交付簡單。</p>
-              <div class="badges"><span class="badge live">可連線</span></div>
-              <ul class="sections">
-                <li data-node data-path="/contact/#enquiry" data-status="anchor">
-                  <strong><a class="page-link" href="https://gillian-666.github.io/NorthGo-w3/zh-tw/contact/#enquiry">詢價表單</a></strong>
-                  <span class="path"></span>
-                  <span>我們能如何協助？</span>
-                </li>
-                <li><strong>想直接聯絡當地辦公室？</strong><span>導向據點頁，不是同一頁的辦公室清單。</span></li>
-              </ul>
-            </li>
-          </ol>
-        </section>
-
-        <section class="branch wide" id="legal" data-block>
-          <header>
-            <h2>法律與英文路徑</h2>
-            <p>四份法律文件在三個語系都可連線。英文是 sitemap.xml 有寫、站上打不開的路徑。</p>
-          </header>
-          <ol class="tree">
-            <li class="node" data-node data-path="/legal/privacy-policy/" data-status="live">
-              <div class="node-top">
-                <a class="page-link" href="https://gillian-666.github.io/NorthGo-w3/zh-tw/legal/privacy-policy/">隱私權政策</a>
-                <span class="path"></span>
-              </div>
-              <div class="badges"><span class="badge live">可連線</span></div>
-            </li>
-            <li class="node" data-node data-path="/legal/terms/" data-status="live">
-              <div class="node-top">
-                <a class="page-link" href="https://gillian-666.github.io/NorthGo-w3/zh-tw/legal/terms/">服務條款</a>
-                <span class="path"></span>
-              </div>
-              <div class="badges"><span class="badge live">可連線</span></div>
-            </li>
-            <li class="node" data-node data-path="/legal/cookie-policy/" data-status="live">
-              <div class="node-top">
-                <a class="page-link" href="https://gillian-666.github.io/NorthGo-w3/zh-tw/legal/cookie-policy/">Cookie 政策</a>
-                <span class="path"></span>
-              </div>
-              <div class="badges"><span class="badge live">可連線</span></div>
-            </li>
-            <li class="node" data-node data-path="/legal/disclaimer/" data-status="live">
-              <div class="node-top">
-                <a class="page-link" href="https://gillian-666.github.io/NorthGo-w3/zh-tw/legal/disclaimer/">免責聲明</a>
-                <span class="path"></span>
-              </div>
-              <div class="badges"><span class="badge live">可連線</span></div>
-            </li>
-            <li class="node" data-node data-status="note">
-              <div class="node-top">
-                <span class="page-link">英文內頁</span>
-                <span class="path">/about、/contact、/locations、/news、/services/…、/legal/…</span>
-              </div>
-              <p class="desc">sitemap.xml 與語系切換都寫了這些網址。直接開啟回 404。根目錄 <code>/NorthGo-w3/</code> 有 200，頁面本身幾乎是空的。</p>
-              <div class="badges"><span class="badge dead">404</span></div>
-            </li>
-          </ol>
-        </section>
-      </div>
+      <div class="map" id="map-body"></div>
     </div>
   </main>
   <footer class="colophon">
-    來源是 <code>Northgo _ 讓物流變得輕鬆.html</code> 的導覽，並用 2026-11-18 的線上回應核對狀態。切換語系會改寫站內連結前綴。辦公室電話與信箱留在據點頁，不另開網址。
+    <span id="footer-copy"></span>
     <nav class="jumps" aria-label="站內工具" style="margin-top:0.8rem">
-      <a href="inquire.html">前台詢價</a>
-      <a href="admin/login.html">後台登入</a>
+      <a id="link-inquire" href="inquire.html">前台詢價</a>
+      <a id="link-admin" href="admin/login.html">後台登入</a>
     </nav>
   </footer>
   <script>
-    const origin = "https://gillian-666.github.io/NorthGo-w3";
-    const nodes = [...document.querySelectorAll("[data-node]")];
-    const blocks = [...document.querySelectorAll("[data-block]")];
-    const q = document.querySelector("#q");
-    const count = document.querySelector("#count");
-    const empty = document.querySelector("#empty");
-    let prefix = "/zh-tw";
+    const LANGS = ["zh", "ja", "en"];
+    const SECTIONS = ["home", "services", "company", "contact", "legal"];
+    const WIDE = new Set(["services", "legal"]);
+    const SCENES = {
+      home: "assets/shipping/hero-ship.jpg",
+      freight: "assets/shipping/port-containers.jpg",
+      project: "assets/shipping/heavy-lift.jpg",
+      warehouse: "assets/shipping/warehouse-harbor.jpg",
+      agency: "assets/shipping/harbor-berth.jpg",
+      about: "assets/shipping/hero-ship.jpg",
+      locations: "assets/shipping/harbor-berth.jpg",
+      news: "assets/shipping/port-containers.jpg",
+      contact: "assets/shipping/harbor-berth.jpg"
+    };
+    const SECTION_SCENES = {
+      home: "assets/shipping/hero-ship.jpg",
+      services: "assets/shipping/port-containers.jpg",
+      company: "assets/shipping/warehouse-harbor.jpg",
+      contact: "assets/shipping/harbor-berth.jpg",
+      legal: "assets/shipping/heavy-lift.jpg"
+    };
+    const SHOTS = {
+      zh: { freight: "港區貨櫃", project: "重件吊裝", warehouse: "港邊倉庫", harbor: "靠泊港口" },
+      ja: { freight: "港のコンテナ", project: "重量物の吊り上げ", warehouse: "港の倉庫", harbor: "着岸する港" },
+      en: { freight: "Containers at the port", project: "Heavy lift", warehouse: "Harbor warehouse", harbor: "Ship at berth" }
+    };
+    let uiPack = null;
+    let pages = [];
+    let lang = initialLang();
 
-    function hrefFor(node) {
-      const path = node.dataset.path || "";
-      if (!path || node.dataset.status === "note") return "";
-      if (path.startsWith("/#")) return origin + prefix + "/" + path.slice(1);
-      if (path === "/") return origin + prefix + "/";
-      return origin + prefix + path;
+    function initialLang() {
+      const query = new URLSearchParams(location.search).get("lang");
+      const stored = localStorage.getItem("northgo-lang");
+      const pick = LANGS.includes(query) ? query : stored;
+      return LANGS.includes(pick) ? pick : "zh";
     }
 
-    function labelFor(node) {
-      const path = node.dataset.path || "";
-      if (!path) return "";
-      if (path.startsWith("/#")) return prefix + "/" + path.slice(1);
-      if (path === "/") return prefix + "/";
-      return prefix + path;
+    function esc(value) {
+      return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[ch]));
+    }
+
+    async function boot() {
+      uiPack = await fetch("/content/ui.json").then((response) => response.json());
+      document.querySelectorAll(".langs button").forEach((button) => {
+        button.addEventListener("click", () => setLang(button.dataset.lang));
+      });
+      document.querySelector("#q").addEventListener("input", applyFilter);
+      await loadPages();
+    }
+
+    async function loadPages() {
+      const response = await fetch("/api/pages?lang=" + encodeURIComponent(lang));
+      const data = await response.json();
+      pages = data.items || [];
+      paint();
+    }
+
+    function setLang(next) {
+      lang = LANGS.includes(next) ? next : "zh";
+      localStorage.setItem("northgo-lang", lang);
+      const url = new URL(location.href);
+      url.searchParams.set("lang", lang);
+      history.replaceState(null, "", url);
+      loadPages();
     }
 
     function paint() {
-      nodes.forEach((node) => {
-        const link = node.querySelector(":scope > .node-top .page-link, :scope > strong .page-link");
-        const pathEl = node.querySelector(":scope > .node-top .path, :scope > .path");
-        const href = hrefFor(node);
-        if (link && link.tagName === "A" && href) link.href = href;
-        if (pathEl && node.dataset.path) pathEl.textContent = labelFor(node);
+      const ui = uiPack[lang];
+      document.documentElement.lang = ui.htmlLang;
+      document.title = ui.h1.replace(/。$/, "") + " | Northgo";
+      document.querySelector("#version-label").textContent = ui.footer.startsWith("版本") ? "版本 2026.11.25" : (lang === "ja" ? "バージョン 2026.11.25" : "Version 2026.11.25");
+      document.querySelector("#kicker").textContent = ui.kicker;
+      document.querySelector("#hero-title").textContent = ui.h1;
+      document.querySelector("#hero-lede").textContent = ui.lede;
+      document.querySelector("#stat-pages").textContent = String(pages.length);
+      document.querySelector("#stat-pages-label").textContent = ui.statPages;
+      document.querySelector("#stat-langs").textContent = ui.statLangs;
+      document.querySelector("#stat-offices").textContent = ui.statOffices;
+      document.querySelector("#stat-switch-label").textContent = ui.statSwitch;
+      document.querySelector("#q").placeholder = ui.search;
+      document.querySelector("#findings-title").textContent = ui.findingsTitle;
+      document.querySelector("#findings-list").innerHTML = ui.findings.map((item) => "<li>" + esc(item) + "</li>").join("");
+      document.querySelector("#jumps").setAttribute("aria-label", ui.jumpsLabel);
+      document.querySelector("#jumps").innerHTML = SECTIONS.map((id) => `<a href="#${id}">${esc(ui.sections[id].title)}</a>`).join("");
+      document.querySelector("#empty").textContent = ui.empty;
+      document.querySelector("#footer-copy").textContent = ui.footer;
+      document.querySelector("#link-inquire").textContent = ui.inquire;
+      document.querySelector("#link-inquire").href = "inquire.html?lang=" + lang;
+      document.querySelector("#link-admin").textContent = ui.admin;
+      const shots = SHOTS[lang] || SHOTS.en;
+      ["freight", "project", "warehouse", "harbor"].forEach((key) => {
+        document.querySelector("#cap-" + key).textContent = shots[key];
+        document.querySelector("#shot-" + key).alt = shots[key];
       });
+      document.querySelectorAll(".langs button").forEach((button) => {
+        button.setAttribute("aria-pressed", button.dataset.lang === lang ? "true" : "false");
+      });
+      document.querySelector("#map-body").innerHTML = SECTIONS.map((section) => {
+        const items = pages.filter((page) => page.section === section);
+        if (!items.length) return "";
+        const meta = ui.sections[section];
+        const cards = items.map((page) => card(page, ui)).join("");
+        return `<section class="branch${WIDE.has(section) ? " wide" : ""}" id="${section}" data-block>
+          <img class="section-photo" src="${SECTION_SCENES[section]}" alt="">
+          <header><h2>${esc(meta.title)}</h2><p>${esc(meta.intro)}</p></header>
+          <ol class="tree">${cards}</ol>
+        </section>`;
+      }).join("");
+      applyFilter();
+    }
+
+    function card(page, ui) {
+      const href = "page.html?lang=" + lang + "&slug=" + encodeURIComponent(page.slug);
+      const points = String(page.points || "").split("\n").filter(Boolean).map((line) => {
+        const splitAt = line.indexOf(" — ");
+        const title = splitAt === -1 ? line : line.slice(0, splitAt);
+        const rest = splitAt === -1 ? "" : line.slice(splitAt + 3);
+        return `<li><strong>${esc(title)}</strong>${rest ? `<span>${esc(rest)}</span>` : ""}</li>`;
+      }).join("");
+      const badge = (ui.badges && ui.badges[page.status]) || page.status;
+      const scene = SCENES[page.slug];
+      return `<li class="node${page.status === "wait" ? " wait" : ""}${scene ? " has-scene" : ""}" data-node>
+        ${scene ? `<img class="scene-thumb" src="${scene}" alt="">` : ""}
+        <div>
+        <div class="node-top">
+          <a class="page-link" href="${href}">${esc(page.title)}</a>
+          <span class="path">${esc(page.path || "")}</span>
+        </div>
+        ${page.summary ? `<p class="desc">${esc(page.summary)}</p>` : ""}
+        <div class="badges"><span class="badge ${esc(page.status)}">${esc(badge)}</span></div>
+        ${points ? `<ul class="sections">${points}</ul>` : ""}
+        </div>
+      </li>`;
     }
 
     function applyFilter() {
-      const term = q.value.trim().toLowerCase();
+      const ui = uiPack[lang];
+      const term = document.querySelector("#q").value.trim().toLowerCase();
+      const nodes = [...document.querySelectorAll("[data-node]")];
+      const blocks = [...document.querySelectorAll("[data-block]")];
       let shown = 0;
       nodes.forEach((node) => {
         const hit = !term || node.textContent.toLowerCase().includes(term);
@@ -561,22 +519,11 @@
       blocks.forEach((block) => {
         block.hidden = ![...block.querySelectorAll("[data-node]")].some((node) => !node.hidden);
       });
-      count.textContent = shown + " 個節點符合";
-      empty.hidden = shown !== 0;
+      document.querySelector("#count").textContent = ui.count.replace("{n}", String(shown));
+      document.querySelector("#empty").hidden = shown !== 0;
     }
 
-    document.querySelectorAll(".langs button").forEach((button) => {
-      button.addEventListener("click", () => {
-        prefix = button.dataset.prefix;
-        document.querySelectorAll(".langs button").forEach((item) => {
-          item.setAttribute("aria-pressed", item === button ? "true" : "false");
-        });
-        paint();
-      });
-    });
-    q.addEventListener("input", applyFilter);
-    paint();
-    applyFilter();
+    boot();
   </script>
 </body>
 </html>

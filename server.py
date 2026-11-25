@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import re
 import json
 import mimetypes
 import secrets
@@ -23,8 +24,54 @@ PORT = 8787
 SESSION_HOURS = 12
 PBKDF2_ROUNDS = 200_000
 MAX_BODY = 100_000
-SERVICES = {"貨運物流", "專案物流", "倉儲物流", "船務代理", "其他"}
+SERVICES = {
+    "貨運物流": "貨運物流",
+    "專案物流": "專案物流",
+    "倉儲物流": "倉儲物流",
+    "船務代理": "船務代理",
+    "其他": "其他",
+    "freight": "貨運物流",
+    "project": "專案物流",
+    "warehouse": "倉儲物流",
+    "agency": "船務代理",
+    "other": "其他",
+}
 STATUSES = {"new", "processing", "replied", "closed"}
+LANGS = {"zh", "ja", "en"}
+SECTIONS = {"home", "services", "company", "contact", "legal"}
+PAGE_STATUSES = {"live", "anchor", "wait", "note"}
+MENU_KEYS = {"", "dashboard", "inquiries", "users", "roles", "permissions", "menus", "pages"}
+ACCOUNT_STATUSES = {"active", "disabled"}
+PERMISSION_SEED = [
+    ("dashboard.view", "查看儀表板", "儀表板"),
+    ("inquiries.read", "查看詢問", "詢問案件"),
+    ("inquiries.write", "管理詢問", "詢問案件"),
+    ("users.read", "查看使用者", "使用者"),
+    ("users.write", "管理使用者", "使用者"),
+    ("roles.read", "查看角色", "角色"),
+    ("roles.write", "管理角色", "角色"),
+    ("permissions.read", "查看權限", "權限"),
+    ("permissions.write", "管理權限", "權限"),
+    ("menus.read", "查看選單", "選單"),
+    ("menus.write", "管理選單", "選單"),
+    ("pages.read", "查看前台頁面", "前台頁面"),
+    ("pages.write", "管理前台頁面", "前台頁面"),
+]
+MENU_SEED = [
+    ("儀表板", "dashboard", "dashboard.view", 10),
+    ("詢問案件", "inquiries", "inquiries.read", 20),
+    ("使用者", "users", "users.read", 30),
+    ("角色", "roles", "roles.read", 40),
+    ("權限", "permissions", "permissions.read", 50),
+    ("前台頁面", "pages", "pages.read", 70),
+    ("系統設定", "", "", 80),
+    ("選單管理", "menus", "menus.read", 10),
+]
+USER_SELECT = """
+    SELECT users.id, users.username, users.display_name, users.created_at, users.status, users.role_id,
+           roles.code AS role_code, roles.name AS role_name
+    FROM users LEFT JOIN roles ON roles.id = users.role_id
+"""
 BLOCKED = {".git", "data", "__pycache__"}
 
 db_lock = threading.Lock()
@@ -82,16 +129,82 @@ def init_db() -> None:
                     message TEXT NOT NULL,
                     admin_note TEXT NOT NULL DEFAULT ''
                 );
+                CREATE TABLE IF NOT EXISTS pages (
+                    id INTEGER PRIMARY KEY,
+                    lang TEXT NOT NULL,
+                    section TEXT NOT NULL,
+                    slug TEXT NOT NULL,
+                    title TEXT NOT NULL,
+                    summary TEXT NOT NULL DEFAULT '',
+                    path TEXT NOT NULL DEFAULT '',
+                    status TEXT NOT NULL DEFAULT 'live',
+                    points TEXT NOT NULL DEFAULT '',
+                    sort_order INTEGER NOT NULL DEFAULT 0,
+                    UNIQUE(lang, slug)
+                );
                 """
+            )
+            columns = [row[1] for row in db.execute("PRAGMA table_info(users)")]
+            if "created_at" not in columns:
+                db.execute("ALTER TABLE users ADD COLUMN created_at TEXT NOT NULL DEFAULT ''")
+            if "display_name" not in columns:
+                db.execute("ALTER TABLE users ADD COLUMN display_name TEXT NOT NULL DEFAULT ''")
+            inquiry_columns = [row[1] for row in db.execute("PRAGMA table_info(inquiries)")]
+            if "locale" not in inquiry_columns:
+                db.execute("ALTER TABLE inquiries ADD COLUMN locale TEXT NOT NULL DEFAULT 'zh'")
+            if "role_id" not in columns:
+                db.execute("ALTER TABLE users ADD COLUMN role_id INTEGER")
+            if "status" not in columns:
+                db.execute("ALTER TABLE users ADD COLUMN status TEXT NOT NULL DEFAULT 'active'")
+            db.executescript(
+                """
+                CREATE TABLE IF NOT EXISTS roles (
+                    id INTEGER PRIMARY KEY,
+                    code TEXT UNIQUE NOT NULL,
+                    name TEXT NOT NULL,
+                    description TEXT NOT NULL DEFAULT '',
+                    is_system INTEGER NOT NULL DEFAULT 0
+                );
+                CREATE TABLE IF NOT EXISTS permissions (
+                    id INTEGER PRIMARY KEY,
+                    code TEXT UNIQUE NOT NULL,
+                    name TEXT NOT NULL,
+                    group_name TEXT NOT NULL DEFAULT '',
+                    is_system INTEGER NOT NULL DEFAULT 0
+                );
+                CREATE TABLE IF NOT EXISTS role_permissions (
+                    role_id INTEGER NOT NULL,
+                    permission_id INTEGER NOT NULL,
+                    PRIMARY KEY (role_id, permission_id)
+                );
+                CREATE TABLE IF NOT EXISTS menus (
+                    id INTEGER PRIMARY KEY,
+                    parent_id INTEGER,
+                    label TEXT NOT NULL,
+                    menu_key TEXT NOT NULL DEFAULT '',
+                    permission_code TEXT NOT NULL DEFAULT '',
+                    sort_order INTEGER NOT NULL DEFAULT 0,
+                    visible INTEGER NOT NULL DEFAULT 1,
+                    is_system INTEGER NOT NULL DEFAULT 0
+                );
+                """
+            )
+            seed_pages(db)
+            db.execute("UPDATE users SET status = 'active' WHERE status IS NULL OR status = ''")
+            seed_rbac(db)
+            db.execute(
+                "UPDATE users SET created_at = ? WHERE created_at IS NULL OR created_at = ''",
+                (iso(now()),),
             )
             existing = db.execute("SELECT id FROM users WHERE username = ?", ("admin",)).fetchone()
             if existing is None:
                 password = secrets.token_urlsafe(9)
                 salt = secrets.token_bytes(16)
                 db.execute(
-                    "INSERT INTO users (username, password_hash, salt) VALUES (?, ?, ?)",
-                    ("admin", hash_password(password, salt), salt.hex()),
+                    "INSERT INTO users (username, password_hash, salt, created_at, status) VALUES (?, ?, ?, ?, 'active')",
+                    ("admin", hash_password(password, salt), salt.hex(), iso(now())),
                 )
+                seed_rbac(db)
                 CREDENTIALS_PATH.write_text(
                     "username: admin\npassword: " + password + "\n",
                     encoding="utf-8",
@@ -129,7 +242,7 @@ def public_fields(payload: dict) -> tuple[dict | None, str]:
         "email": clean(payload.get("email"), 160),
         "phone": clean(payload.get("phone"), 40),
         "country": clean(payload.get("country"), 80),
-        "service": clean(payload.get("service"), 40),
+        "service": SERVICES.get(clean(payload.get("service"), 40), ""),
         "message": clean(payload.get("message"), 4000, multiline=True),
     }
     required = ("first_name", "last_name", "company", "email", "message")
@@ -137,9 +250,156 @@ def public_fields(payload: dict) -> tuple[dict | None, str]:
         return None, "missing"
     if not valid_email(fields["email"]):
         return None, "email"
-    if fields["service"] not in SERVICES:
+    if not fields["service"]:
         return None, "service"
     return fields, ""
+
+
+def normalize_lang(value: object) -> str:
+    lang = clean(value, 8)
+    return lang if lang in LANGS else "zh"
+
+
+def seed_pages(db: sqlite3.Connection) -> None:
+    total = db.execute("SELECT COUNT(*) AS total FROM pages").fetchone()["total"]
+    if total:
+        return
+    seed_path = ROOT / "content" / "pages.json"
+    if not seed_path.is_file():
+        return
+    seed = json.loads(seed_path.read_text(encoding="utf-8"))
+    for item in seed:
+        for lang in ("zh", "ja", "en"):
+            copy = item.get(lang)
+            if not copy:
+                continue
+            db.execute(
+                """
+                INSERT INTO pages (lang, section, slug, title, summary, path, status, points, sort_order)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    lang,
+                    item["section"],
+                    item["slug"],
+                    copy["title"],
+                    copy.get("summary") or "",
+                    item.get("path") or "",
+                    item.get("status") or "live",
+                    copy.get("points") or "",
+                    item.get("sort") or 0,
+                ),
+            )
+
+
+def seed_rbac(db: sqlite3.Connection) -> None:
+    for code, name, group_name in PERMISSION_SEED:
+        db.execute(
+            "INSERT INTO permissions (code, name, group_name, is_system) VALUES (?, ?, ?, 1) ON CONFLICT(code) DO NOTHING",
+            (code, name, group_name),
+        )
+    for code, name, description in (
+        ("admin", "系統管理員", "可管理帳號、角色、選單與全部內容。"),
+        ("editor", "內容編輯", "可處理詢問案件與前台頁面。"),
+        ("viewer", "唯讀人員", "只能查看詢問案件與前台頁面。"),
+    ):
+        db.execute(
+            "INSERT INTO roles (code, name, description, is_system) VALUES (?, ?, ?, 1) ON CONFLICT(code) DO NOTHING",
+            (code, name, description),
+        )
+    permissions = {row["code"]: row["id"] for row in db.execute("SELECT id, code FROM permissions")}
+    roles = {row["code"]: row["id"] for row in db.execute("SELECT id, code FROM roles WHERE is_system = 1")}
+    grants = {
+        "admin": [permissions[code] for code, _, _ in PERMISSION_SEED if code in permissions],
+        "editor": [permissions[code] for code in ("dashboard.view", "inquiries.read", "inquiries.write", "pages.read", "pages.write") if code in permissions],
+        "viewer": [permissions[code] for code in ("dashboard.view", "inquiries.read", "pages.read") if code in permissions],
+    }
+    for code, role_id in roles.items():
+        linked = db.execute("SELECT COUNT(*) AS total FROM role_permissions WHERE role_id = ?", (role_id,)).fetchone()["total"]
+        if code == "admin":
+            for permission_id in grants["admin"]:
+                db.execute(
+                    "INSERT INTO role_permissions (role_id, permission_id) VALUES (?, ?) ON CONFLICT(role_id, permission_id) DO NOTHING",
+                    (role_id, permission_id),
+                )
+        elif not linked:
+            for permission_id in grants.get(code, []):
+                db.execute("INSERT INTO role_permissions (role_id, permission_id) VALUES (?, ?)", (role_id, permission_id))
+    admin_id = roles.get("admin")
+    if admin_id:
+        db.execute("UPDATE users SET role_id = ? WHERE role_id IS NULL", (admin_id,))
+    if db.execute("SELECT COUNT(*) AS total FROM menus").fetchone()["total"] == 0:
+        db.executemany(
+            "INSERT INTO menus (label, menu_key, permission_code, sort_order, visible, is_system) VALUES (?, ?, ?, ?, 1, 1)",
+            [item for item in MENU_SEED if item[1] != "menus"],
+        )
+    ensure_settings_menu(db)
+
+
+def ensure_settings_menu(db: sqlite3.Connection) -> None:
+    folder = db.execute("SELECT id FROM menus WHERE menu_key = '' AND label = '系統設定'").fetchone()
+    if folder is None:
+        cursor = db.execute(
+            "INSERT INTO menus (label, menu_key, permission_code, sort_order, visible, is_system) VALUES ('系統設定', '', '', 80, 1, 1)"
+        )
+        folder_id = cursor.lastrowid
+    else:
+        folder_id = folder["id"]
+    menu_admin = db.execute("SELECT id FROM menus WHERE menu_key = 'menus'").fetchone()
+    if menu_admin is None:
+        db.execute(
+            "INSERT INTO menus (parent_id, label, menu_key, permission_code, sort_order, visible, is_system) VALUES (?, '選單管理', 'menus', 'menus.read', 10, 1, 1)",
+            (folder_id,),
+        )
+        return
+    db.execute(
+        "UPDATE menus SET parent_id = ? WHERE menu_key = 'menus' AND (parent_id IS NULL OR parent_id = 0)",
+        (folder_id,),
+    )
+
+
+def id_list(value: object) -> list[int]:
+    source = value if isinstance(value, list) else str(value or "").split(",")
+    ids: list[int] = []
+    for item in source:
+        try:
+            number = int(item)
+        except (TypeError, ValueError):
+            continue
+        if number > 0 and number not in ids:
+            ids.append(number)
+    return ids
+
+
+def page_fields(payload: dict, current: dict | None = None) -> tuple[dict | None, str]:
+    current = current or {}
+    lang = normalize_lang(payload.get("lang", current.get("lang")))
+    section = clean(payload.get("section", current.get("section")), 20)
+    slug = clean(payload.get("slug", current.get("slug")), 40).lower()
+    title = clean(payload.get("title", current.get("title")), 120)
+    summary = clean(payload.get("summary", current.get("summary")), 800, multiline=True)
+    path = clean(payload.get("path", current.get("path")), 160)
+    status = clean(payload.get("status", current.get("status") or "live"), 20)
+    points = clean(payload.get("points", current.get("points")), 4000, multiline=True)
+    try:
+        sort = int(payload.get("sort_order", current.get("sort_order") or 0))
+    except (TypeError, ValueError):
+        return None, "invalid"
+    if section not in SECTIONS or status not in PAGE_STATUSES:
+        return None, "invalid"
+    if not re.fullmatch(r"[a-z0-9-]{1,40}", slug) or not title:
+        return None, "invalid"
+    return {
+        "lang": lang,
+        "section": section,
+        "slug": slug,
+        "title": title,
+        "summary": summary,
+        "path": path,
+        "status": status,
+        "points": points,
+        "sort_order": max(0, min(9999, sort)),
+    }, ""
 
 
 class App(BaseHTTPRequestHandler):
@@ -150,8 +410,32 @@ class App(BaseHTTPRequestHandler):
 
     def do_GET(self) -> None:
         parsed = urlparse(self.path)
+        if parsed.path == "/api/pages":
+            self.handle_public_pages(parsed.query)
+            return
         if parsed.path == "/api/admin/me":
             self.handle_me()
+            return
+        if parsed.path == "/api/admin/dashboard":
+            self.handle_dashboard()
+            return
+        if parsed.path == "/api/admin/users":
+            self.handle_user_list()
+            return
+        if parsed.path == "/api/admin/roles":
+            self.handle_role_list()
+            return
+        if parsed.path == "/api/admin/permissions":
+            self.handle_permission_list()
+            return
+        if parsed.path == "/api/admin/menus":
+            self.handle_menu_list()
+            return
+        if parsed.path.startswith("/api/admin/users/"):
+            self.send_json({"error": "not_found"}, 404)
+            return
+        if parsed.path == "/api/admin/pages":
+            self.handle_admin_pages(parsed.query)
             return
         if parsed.path == "/api/admin/inquiries":
             self.handle_list(parsed.query)
@@ -173,6 +457,21 @@ class App(BaseHTTPRequestHandler):
         if parsed.path == "/api/admin/inquiries":
             self.handle_admin_create(payload)
             return
+        if parsed.path == "/api/admin/pages":
+            self.handle_page_create(payload)
+            return
+        if parsed.path == "/api/admin/users":
+            self.handle_user_create(payload)
+            return
+        if parsed.path == "/api/admin/roles":
+            self.handle_role_create(payload)
+            return
+        if parsed.path == "/api/admin/permissions":
+            self.handle_permission_create(payload)
+            return
+        if parsed.path == "/api/admin/menus":
+            self.handle_menu_create(payload)
+            return
         if parsed.path == "/api/admin/login":
             self.handle_login(payload)
             return
@@ -183,17 +482,47 @@ class App(BaseHTTPRequestHandler):
 
     def do_PATCH(self) -> None:
         parsed = urlparse(self.path)
-        if not parsed.path.startswith("/api/admin/inquiries/"):
-            self.send_json({"error": "not_found"}, 404)
-            return
         payload = self.read_payload()
         if payload is None:
             self.send_json({"error": "invalid"}, 400)
+            return
+        if parsed.path.startswith("/api/admin/pages/"):
+            self.handle_page_update(parsed.path.rsplit("/", 1)[-1], payload)
+            return
+        if parsed.path.startswith("/api/admin/roles/"):
+            self.handle_role_update(parsed.path.rsplit("/", 1)[-1], payload)
+            return
+        if parsed.path.startswith("/api/admin/permissions/"):
+            self.handle_permission_update(parsed.path.rsplit("/", 1)[-1], payload)
+            return
+        if parsed.path.startswith("/api/admin/menus/"):
+            self.handle_menu_update(parsed.path.rsplit("/", 1)[-1], payload)
+            return
+        if parsed.path.startswith("/api/admin/users/"):
+            self.handle_user_update(parsed.path.rsplit("/", 1)[-1], payload)
+            return
+        if not parsed.path.startswith("/api/admin/inquiries/"):
+            self.send_json({"error": "not_found"}, 404)
             return
         self.handle_update(parsed.path.rsplit("/", 1)[-1], payload)
 
     def do_DELETE(self) -> None:
         parsed = urlparse(self.path)
+        if parsed.path.startswith("/api/admin/pages/"):
+            self.handle_page_delete(parsed.path.rsplit("/", 1)[-1])
+            return
+        if parsed.path.startswith("/api/admin/roles/"):
+            self.handle_role_delete(parsed.path.rsplit("/", 1)[-1])
+            return
+        if parsed.path.startswith("/api/admin/permissions/"):
+            self.handle_permission_delete(parsed.path.rsplit("/", 1)[-1])
+            return
+        if parsed.path.startswith("/api/admin/menus/"):
+            self.handle_menu_delete(parsed.path.rsplit("/", 1)[-1])
+            return
+        if parsed.path.startswith("/api/admin/users/"):
+            self.handle_user_delete(parsed.path.rsplit("/", 1)[-1])
+            return
         if not parsed.path.startswith("/api/admin/inquiries/"):
             self.send_json({"error": "not_found"}, 404)
             return
@@ -245,18 +574,44 @@ class App(BaseHTTPRequestHandler):
                 db.execute("DELETE FROM sessions WHERE expires_at <= ?", (iso(now()),))
                 row = db.execute(
                     """
-                    SELECT users.id, users.username
+                    SELECT users.id, users.username, users.display_name, users.role_id, users.status,
+                           roles.code AS role_code, roles.name AS role_name
                     FROM sessions JOIN users ON users.id = sessions.user_id
+                    LEFT JOIN roles ON roles.id = users.role_id
                     WHERE sessions.token = ?
                     """,
                     (morsel.value,),
                 ).fetchone()
-        return row
+                if row is None or row["status"] == "disabled":
+                    return None
+                codes = [
+                    item["code"]
+                    for item in db.execute(
+                        """
+                        SELECT permissions.code FROM role_permissions
+                        JOIN permissions ON permissions.id = role_permissions.permission_id
+                        WHERE role_permissions.role_id = ?
+                        """,
+                        (row["role_id"],),
+                    )
+                ] if row["role_id"] else []
+        data = dict(row)
+        data["permissions"] = codes
+        return data
 
-    def require_user(self) -> sqlite3.Row | None:
+    def require_user(self) -> dict | None:
         user = self.current_user()
         if user is None:
             self.send_json({"error": "unauthorized"}, 401)
+        return user
+
+    def require_permission(self, code: str) -> dict | None:
+        user = self.require_user()
+        if user is None:
+            return None
+        if code not in user["permissions"]:
+            self.send_json({"error": "forbidden"}, 403)
+            return None
         return user
 
     def handle_create(self, payload: dict) -> None:
@@ -273,13 +628,14 @@ class App(BaseHTTPRequestHandler):
                 cursor = db.execute(
                     """
                     INSERT INTO inquiries (
-                        created_at, updated_at, status, first_name, last_name, company,
+                        created_at, updated_at, status, locale, first_name, last_name, company,
                         email, phone, country, service, message, admin_note
-                    ) VALUES (?, ?, 'new', ?, ?, ?, ?, ?, ?, ?, ?, '')
+                    ) VALUES (?, ?, 'new', ?, ?, ?, ?, ?, ?, ?, ?, ?, '')
                     """,
                     (
                         stamp,
                         stamp,
+                        normalize_lang(payload.get("locale")),
                         fields["first_name"],
                         fields["last_name"],
                         fields["company"],
@@ -297,7 +653,7 @@ class App(BaseHTTPRequestHandler):
             self.send_json({"id": inquiry_id}, 201)
 
     def handle_admin_create(self, payload: dict) -> None:
-        if self.require_user() is None:
+        if self.require_permission("inquiries.write") is None:
             return
         fields, error = public_fields(payload)
         if fields is None:
@@ -314,14 +670,15 @@ class App(BaseHTTPRequestHandler):
                 cursor = db.execute(
                     """
                     INSERT INTO inquiries (
-                        created_at, updated_at, status, first_name, last_name, company,
+                        created_at, updated_at, status, locale, first_name, last_name, company,
                         email, phone, country, service, message, admin_note
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         stamp,
                         stamp,
                         status,
+                        normalize_lang(payload.get("locale")),
                         fields["first_name"],
                         fields["last_name"],
                         fields["company"],
@@ -355,6 +712,12 @@ class App(BaseHTTPRequestHandler):
                 user = db.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
         salt = bytes.fromhex(user["salt"]) if user else b""
         matched = user is not None and secrets.compare_digest(user["password_hash"], hash_password(password, salt))
+        if matched and user["status"] == "disabled":
+            if self.wants_html():
+                self.redirect("/admin/login.html?error=disabled")
+            else:
+                self.send_json({"error": "disabled"}, 403)
+            return
         if not matched:
             login_failures.setdefault(username, []).append(now())
             if self.wants_html():
@@ -391,11 +754,536 @@ class App(BaseHTTPRequestHandler):
 
     def handle_me(self) -> None:
         user = self.require_user()
-        if user is not None:
-            self.send_json({"username": user["username"]})
+        if user is None:
+            return
+        with db_lock:
+            with connect() as db:
+                menus = [
+                    dict(row)
+                    for row in db.execute(
+                        "SELECT id, parent_id, label, menu_key, permission_code, sort_order FROM menus WHERE visible = 1 ORDER BY sort_order ASC, id ASC"
+                    )
+                ]
+        visible = [row for row in menus if not row["permission_code"] or row["permission_code"] in user["permissions"]]
+        self.send_json({
+            "id": user["id"],
+            "username": user["username"],
+            "display_name": user["display_name"] or "",
+            "status": user["status"] or "active",
+            "role": {"id": user["role_id"], "code": user["role_code"], "name": user["role_name"]} if user["role_id"] else None,
+            "permissions": user["permissions"],
+            "menus": visible,
+        })
+
+    def valid_username(self, value: str) -> bool:
+        return re.fullmatch(r"[A-Za-z0-9._-]{3,40}", value) is not None
+
+    def public_user(self, row: sqlite3.Row | dict) -> dict:
+        return {
+            "id": row["id"],
+            "username": row["username"],
+            "display_name": row["display_name"] or "",
+            "created_at": row["created_at"] or "",
+            "status": row["status"] or "active",
+            "role_id": row["role_id"],
+            "role_code": row["role_code"] or "",
+            "role_name": row["role_name"] or "",
+        }
+
+    def loses_last_admin(self, db: sqlite3.Connection, current: sqlite3.Row, next_code: str, next_status: str) -> bool:
+        admin = db.execute("SELECT id FROM roles WHERE code = 'admin'").fetchone()
+        if admin is None or current["role_id"] != admin["id"] or current["status"] == "disabled":
+            return False
+        if next_code == "admin" and next_status == "active":
+            return False
+        others = db.execute(
+            "SELECT COUNT(*) AS total FROM users WHERE role_id = ? AND status != 'disabled' AND id != ?",
+            (admin["id"], current["id"]),
+        ).fetchone()["total"]
+        return others < 1
+
+    def handle_user_list(self) -> None:
+        actor = self.require_permission("users.read")
+        if actor is None:
+            return
+        with db_lock:
+            with connect() as db:
+                rows = db.execute(USER_SELECT + " ORDER BY users.id ASC").fetchall()
+        self.send_json({"items": [self.public_user(row) for row in rows], "current_id": actor["id"]})
+
+    def handle_user_create(self, payload: dict) -> None:
+        if self.require_permission("users.write") is None:
+            return
+        username = clean(payload.get("username"), 40)
+        display_name = clean(payload.get("display_name"), 40)
+        password = "" if payload.get("password") is None else str(payload.get("password"))
+        status = clean(payload.get("status") or "active", 20)
+        if not self.valid_username(username):
+            self.send_json({"error": "username"}, 400)
+            return
+        if len(password) < 8:
+            self.send_json({"error": "password"}, 400)
+            return
+        if status not in ACCOUNT_STATUSES:
+            self.send_json({"error": "invalid"}, 400)
+            return
+        salt = secrets.token_bytes(16)
+        try:
+            with db_lock:
+                with connect() as db:
+                    role = db.execute("SELECT id FROM roles WHERE id = ?", (payload.get("role_id"),)).fetchone()
+                    if role is None:
+                        self.send_json({"error": "invalid"}, 400)
+                        return
+                    cursor = db.execute(
+                        "INSERT INTO users (username, password_hash, salt, display_name, created_at, status, role_id) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        (username, hash_password(password, salt), salt.hex(), display_name, iso(now()), status, role["id"]),
+                    )
+                    saved = db.execute(USER_SELECT + " WHERE users.id = ?", (cursor.lastrowid,)).fetchone()
+            self.send_json(self.public_user(saved), 201)
+        except sqlite3.IntegrityError:
+            self.send_json({"error": "taken"}, 409)
+
+    def handle_user_update(self, raw_id: str, payload: dict) -> None:
+        actor = self.require_permission("users.write")
+        if actor is None:
+            return
+        if not raw_id.isdigit():
+            self.send_json({"error": "not_found"}, 404)
+            return
+        username_id = int(raw_id)
+        with db_lock:
+            with connect() as db:
+                current = db.execute("SELECT * FROM users WHERE id = ?", (username_id,)).fetchone()
+                if current is None:
+                    self.send_json({"error": "not_found"}, 404)
+                    return
+                username = clean(payload.get("username", current["username"]), 40)
+                display_name = clean(payload.get("display_name", current["display_name"]), 40)
+                password = "" if payload.get("password") is None else str(payload.get("password"))
+                status = clean(payload.get("status", current["status"] or "active"), 20)
+                role = db.execute("SELECT id, code FROM roles WHERE id = ?", (payload.get("role_id", current["role_id"]),)).fetchone()
+                if not self.valid_username(username):
+                    self.send_json({"error": "username"}, 400)
+                    return
+                if password and len(password) < 8:
+                    self.send_json({"error": "password"}, 400)
+                    return
+                if status not in ACCOUNT_STATUSES or role is None:
+                    self.send_json({"error": "invalid"}, 400)
+                    return
+                if actor["id"] == username_id and status == "disabled":
+                    self.send_json({"error": "self"}, 400)
+                    return
+                if self.loses_last_admin(db, current, role["code"], status):
+                    self.send_json({"error": "last_admin"}, 400)
+                    return
+                salt = secrets.token_bytes(16) if password else bytes.fromhex(current["salt"])
+                digest = hash_password(password, salt) if password else current["password_hash"]
+                try:
+                    db.execute(
+                        "UPDATE users SET username = ?, display_name = ?, password_hash = ?, salt = ?, status = ?, role_id = ? WHERE id = ?",
+                        (username, display_name, digest, salt.hex(), status, role["id"], username_id),
+                    )
+                except sqlite3.IntegrityError:
+                    self.send_json({"error": "taken"}, 409)
+                    return
+                if password or status == "disabled":
+                    db.execute("DELETE FROM sessions WHERE user_id = ?", (username_id,))
+                saved = db.execute(USER_SELECT + " WHERE users.id = ?", (username_id,)).fetchone()
+        self.send_json(self.public_user(saved))
+
+    def handle_user_delete(self, raw_id: str) -> None:
+        actor = self.require_permission("users.write")
+        if actor is None:
+            return
+        if not raw_id.isdigit():
+            self.send_json({"error": "not_found"}, 404)
+            return
+        if int(raw_id) == actor["id"]:
+            self.send_json({"error": "self"}, 400)
+            return
+        with db_lock:
+            with connect() as db:
+                total = db.execute("SELECT COUNT(*) AS total FROM users").fetchone()["total"]
+                if total <= 1:
+                    self.send_json({"error": "last"}, 400)
+                    return
+                current = db.execute("SELECT * FROM users WHERE id = ?", (int(raw_id),)).fetchone()
+                if current is None:
+                    self.send_json({"error": "not_found"}, 404)
+                    return
+                if self.loses_last_admin(db, current, "", "disabled"):
+                    self.send_json({"error": "last_admin"}, 400)
+                    return
+                db.execute("DELETE FROM sessions WHERE user_id = ?", (int(raw_id),))
+                db.execute("DELETE FROM users WHERE id = ?", (int(raw_id),))
+        self.send_json({"ok": True})
+
+    def handle_dashboard(self) -> None:
+        actor = self.require_permission("dashboard.view")
+        if actor is None:
+            return
+        with db_lock:
+            with connect() as db:
+                counts = {
+                    "inquiries": db.execute("SELECT COUNT(*) AS total FROM inquiries").fetchone()["total"],
+                    "users": db.execute("SELECT COUNT(*) AS total FROM users").fetchone()["total"],
+                    "roles": db.execute("SELECT COUNT(*) AS total FROM roles").fetchone()["total"],
+                    "pages": db.execute("SELECT COUNT(*) AS total FROM pages").fetchone()["total"],
+                }
+                recent = []
+                if "inquiries.read" in actor["permissions"]:
+                    recent = [inquiry_from_row(row) for row in db.execute(
+                        "SELECT id, created_at, first_name, last_name, company, status FROM inquiries ORDER BY id DESC LIMIT 5"
+                    )]
+        self.send_json({**counts, "recent": recent})
+
+    def handle_role_list(self) -> None:
+        actor = self.require_user()
+        if actor is None:
+            return
+        if "roles.read" not in actor["permissions"] and "users.read" not in actor["permissions"] and "users.write" not in actor["permissions"]:
+            self.send_json({"error": "forbidden"}, 403)
+            return
+        manage = "roles.read" in actor["permissions"]
+        with db_lock:
+            with connect() as db:
+                roles = db.execute("SELECT * FROM roles ORDER BY is_system DESC, id ASC").fetchall()
+                links = db.execute("SELECT role_id, permission_id FROM role_permissions").fetchall()
+                counts = db.execute("SELECT role_id, COUNT(*) AS total FROM users GROUP BY role_id").fetchall()
+        count_map = {row["role_id"]: row["total"] for row in counts}
+        items = []
+        for role in roles:
+            item = {
+                "id": role["id"],
+                "code": role["code"],
+                "name": role["name"],
+                "description": role["description"],
+                "is_system": role["is_system"],
+                "user_count": count_map.get(role["id"], 0),
+            }
+            if manage:
+                item["permission_ids"] = [row["permission_id"] for row in links if row["role_id"] == role["id"]]
+            items.append(item)
+        self.send_json({"items": items})
+
+    def role_fields(self, db: sqlite3.Connection, payload: dict, current: sqlite3.Row | None = None) -> tuple[dict | None, str]:
+        current_code = "" if current is None else current["code"]
+        current_name = "" if current is None else current["name"]
+        current_description = "" if current is None else current["description"]
+        code = clean(payload.get("code", current_code), 32).lower()
+        name = clean(payload.get("name", current_name), 40)
+        description = clean(payload.get("description", current_description), 200)
+        permission_ids = id_list(payload.get("permission_ids"))
+        if re.fullmatch(r"[a-z][a-z0-9_]{1,31}", code) is None or not name:
+            return None, "invalid"
+        if current is not None and current["is_system"] and code != current["code"]:
+            return None, "system"
+        if permission_ids:
+            found = db.execute(
+                f"SELECT id FROM permissions WHERE id IN ({','.join('?' for _ in permission_ids)})",
+                permission_ids,
+            ).fetchall()
+            if len(found) != len(permission_ids):
+                return None, "invalid"
+        return {"code": code, "name": name, "description": description, "permission_ids": permission_ids}, ""
+
+    def replace_role_permissions(self, db: sqlite3.Connection, role_id: int, permission_ids: list[int]) -> None:
+        db.execute("DELETE FROM role_permissions WHERE role_id = ?", (role_id,))
+        for permission_id in permission_ids:
+            db.execute("INSERT INTO role_permissions (role_id, permission_id) VALUES (?, ?)", (role_id, permission_id))
+
+    def role_detail(self, db: sqlite3.Connection, role_id: int) -> dict:
+        role = db.execute("SELECT * FROM roles WHERE id = ?", (role_id,)).fetchone()
+        links = db.execute("SELECT permission_id FROM role_permissions WHERE role_id = ?", (role_id,)).fetchall()
+        users = db.execute("SELECT COUNT(*) AS total FROM users WHERE role_id = ?", (role_id,)).fetchone()["total"]
+        return {
+            "id": role["id"],
+            "code": role["code"],
+            "name": role["name"],
+            "description": role["description"],
+            "is_system": role["is_system"],
+            "user_count": users,
+            "permission_ids": [row["permission_id"] for row in links],
+        }
+
+    def handle_role_create(self, payload: dict) -> None:
+        if self.require_permission("roles.write") is None:
+            return
+        try:
+            with db_lock:
+                with connect() as db:
+                    fields, error = self.role_fields(db, payload)
+                    if fields is None:
+                        self.send_json({"error": error}, 400)
+                        return
+                    cursor = db.execute(
+                        "INSERT INTO roles (code, name, description, is_system) VALUES (?, ?, ?, 0)",
+                        (fields["code"], fields["name"], fields["description"]),
+                    )
+                    self.replace_role_permissions(db, cursor.lastrowid, fields["permission_ids"])
+                    saved = self.role_detail(db, cursor.lastrowid)
+            self.send_json(saved, 201)
+        except sqlite3.IntegrityError:
+            self.send_json({"error": "taken"}, 409)
+
+    def handle_role_update(self, raw_id: str, payload: dict) -> None:
+        if self.require_permission("roles.write") is None:
+            return
+        if not raw_id.isdigit():
+            self.send_json({"error": "not_found"}, 404)
+            return
+        try:
+            with db_lock:
+                with connect() as db:
+                    current = db.execute("SELECT * FROM roles WHERE id = ?", (int(raw_id),)).fetchone()
+                    if current is None:
+                        self.send_json({"error": "not_found"}, 404)
+                        return
+                    fields, error = self.role_fields(db, payload, current)
+                    if fields is None:
+                        self.send_json({"error": error}, 400)
+                        return
+                    if current["code"] == "admin":
+                        required = [
+                            row["id"]
+                            for row in db.execute("SELECT id FROM permissions WHERE code IN ('users.write', 'roles.write', 'menus.write')")
+                        ]
+                        if any(permission_id not in fields["permission_ids"] for permission_id in required):
+                            self.send_json({"error": "admin_lock"}, 400)
+                            return
+                    db.execute(
+                        "UPDATE roles SET code = ?, name = ?, description = ? WHERE id = ?",
+                        (fields["code"], fields["name"], fields["description"], int(raw_id)),
+                    )
+                    self.replace_role_permissions(db, int(raw_id), fields["permission_ids"])
+                    saved = self.role_detail(db, int(raw_id))
+            self.send_json(saved)
+        except sqlite3.IntegrityError:
+            self.send_json({"error": "taken"}, 409)
+
+    def handle_role_delete(self, raw_id: str) -> None:
+        if self.require_permission("roles.write") is None:
+            return
+        if not raw_id.isdigit():
+            self.send_json({"error": "not_found"}, 404)
+            return
+        with db_lock:
+            with connect() as db:
+                current = db.execute("SELECT * FROM roles WHERE id = ?", (int(raw_id),)).fetchone()
+                if current is None:
+                    self.send_json({"error": "not_found"}, 404)
+                    return
+                if current["is_system"]:
+                    self.send_json({"error": "system"}, 400)
+                    return
+                used = db.execute("SELECT COUNT(*) AS total FROM users WHERE role_id = ?", (int(raw_id),)).fetchone()["total"]
+                if used:
+                    self.send_json({"error": "in_use"}, 400)
+                    return
+                db.execute("DELETE FROM role_permissions WHERE role_id = ?", (int(raw_id),))
+                db.execute("DELETE FROM roles WHERE id = ?", (int(raw_id),))
+        self.send_json({"ok": True})
+
+    def handle_permission_list(self) -> None:
+        actor = self.require_user()
+        if actor is None:
+            return
+        if not any(code in actor["permissions"] for code in ("permissions.read", "roles.read", "roles.write", "menus.read", "menus.write")):
+            self.send_json({"error": "forbidden"}, 403)
+            return
+        with db_lock:
+            with connect() as db:
+                rows = db.execute("SELECT * FROM permissions ORDER BY group_name ASC, id ASC").fetchall()
+        self.send_json({"items": [inquiry_from_row(row) for row in rows]})
+
+    def permission_fields(self, payload: dict, current: sqlite3.Row | None = None) -> tuple[dict | None, str]:
+        code = clean(payload.get("code", "" if current is None else current["code"]), 48).lower()
+        name = clean(payload.get("name", "" if current is None else current["name"]), 40)
+        group_name = clean(payload.get("group_name", "" if current is None else current["group_name"]), 40)
+        if re.fullmatch(r"[a-z][a-z0-9_.]{1,47}", code) is None or not name:
+            return None, "invalid"
+        if current is not None and current["is_system"] and code != current["code"]:
+            return None, "system"
+        return {"code": code, "name": name, "group_name": group_name}, ""
+
+    def handle_permission_create(self, payload: dict) -> None:
+        if self.require_permission("permissions.write") is None:
+            return
+        fields, error = self.permission_fields(payload)
+        if fields is None:
+            self.send_json({"error": error}, 400)
+            return
+        try:
+            with db_lock:
+                with connect() as db:
+                    cursor = db.execute(
+                        "INSERT INTO permissions (code, name, group_name, is_system) VALUES (?, ?, ?, 0)",
+                        (fields["code"], fields["name"], fields["group_name"]),
+                    )
+                    saved = db.execute("SELECT * FROM permissions WHERE id = ?", (cursor.lastrowid,)).fetchone()
+            self.send_json(inquiry_from_row(saved), 201)
+        except sqlite3.IntegrityError:
+            self.send_json({"error": "taken"}, 409)
+
+    def handle_permission_update(self, raw_id: str, payload: dict) -> None:
+        if self.require_permission("permissions.write") is None:
+            return
+        if not raw_id.isdigit():
+            self.send_json({"error": "not_found"}, 404)
+            return
+        try:
+            with db_lock:
+                with connect() as db:
+                    current = db.execute("SELECT * FROM permissions WHERE id = ?", (int(raw_id),)).fetchone()
+                    if current is None:
+                        self.send_json({"error": "not_found"}, 404)
+                        return
+                    fields, error = self.permission_fields(payload, current)
+                    if fields is None:
+                        self.send_json({"error": error}, 400)
+                        return
+                    db.execute(
+                        "UPDATE permissions SET code = ?, name = ?, group_name = ? WHERE id = ?",
+                        (fields["code"], fields["name"], fields["group_name"], int(raw_id)),
+                    )
+                    if fields["code"] != current["code"]:
+                        db.execute("UPDATE menus SET permission_code = ? WHERE permission_code = ?", (fields["code"], current["code"]))
+                    saved = db.execute("SELECT * FROM permissions WHERE id = ?", (int(raw_id),)).fetchone()
+            self.send_json(inquiry_from_row(saved))
+        except sqlite3.IntegrityError:
+            self.send_json({"error": "taken"}, 409)
+
+    def handle_permission_delete(self, raw_id: str) -> None:
+        if self.require_permission("permissions.write") is None:
+            return
+        if not raw_id.isdigit():
+            self.send_json({"error": "not_found"}, 404)
+            return
+        with db_lock:
+            with connect() as db:
+                current = db.execute("SELECT * FROM permissions WHERE id = ?", (int(raw_id),)).fetchone()
+                if current is None:
+                    self.send_json({"error": "not_found"}, 404)
+                    return
+                if current["is_system"]:
+                    self.send_json({"error": "system"}, 400)
+                    return
+                used = db.execute("SELECT COUNT(*) AS total FROM role_permissions WHERE permission_id = ?", (int(raw_id),)).fetchone()["total"]
+                menus = db.execute("SELECT COUNT(*) AS total FROM menus WHERE permission_code = ?", (current["code"],)).fetchone()["total"]
+                if used or menus:
+                    self.send_json({"error": "in_use"}, 400)
+                    return
+                db.execute("DELETE FROM permissions WHERE id = ?", (int(raw_id),))
+        self.send_json({"ok": True})
+
+    def menu_fields(self, db: sqlite3.Connection, payload: dict, current: sqlite3.Row | None = None) -> tuple[dict | None, str]:
+        label = clean(payload.get("label", "" if current is None else current["label"]), 40)
+        menu_key = clean(payload.get("menu_key", "" if current is None else current["menu_key"]), 32)
+        permission_code = clean(payload.get("permission_code", "" if current is None else current["permission_code"]), 48)
+        parent_raw = payload.get("parent_id", None if current is None else current["parent_id"])
+        parent_id = None if parent_raw in ("", None) else int(parent_raw) if str(parent_raw).isdigit() else -1
+        try:
+            sort = int(payload.get("sort_order", 0 if current is None else current["sort_order"]))
+        except (TypeError, ValueError):
+            return None, "invalid"
+        visible_raw = payload.get("visible", 1 if current is None else current["visible"])
+        visible = 1 if str(visible_raw) in {"1", "true", "True"} else 0
+        if not label or menu_key not in MENU_KEYS:
+            return None, "invalid"
+        if permission_code and db.execute("SELECT id FROM permissions WHERE code = ?", (permission_code,)).fetchone() is None:
+            return None, "invalid"
+        if parent_id == -1:
+            return None, "invalid"
+        if parent_id is not None:
+            if current is not None and parent_id == current["id"]:
+                return None, "invalid"
+            parent = db.execute("SELECT id, parent_id FROM menus WHERE id = ?", (parent_id,)).fetchone()
+            if parent is None or parent["parent_id"]:
+                return None, "invalid"
+            if current is not None and db.execute("SELECT id FROM menus WHERE parent_id = ?", (current["id"],)).fetchone():
+                return None, "invalid"
+        return {
+            "label": label,
+            "menu_key": menu_key,
+            "permission_code": permission_code,
+            "parent_id": parent_id,
+            "sort_order": max(0, min(9999, sort)),
+            "visible": visible,
+        }, ""
+
+    def handle_menu_list(self) -> None:
+        if self.require_permission("menus.read") is None:
+            return
+        with db_lock:
+            with connect() as db:
+                rows = db.execute("SELECT * FROM menus ORDER BY sort_order ASC, id ASC").fetchall()
+        self.send_json({"items": [inquiry_from_row(row) for row in rows]})
+
+    def handle_menu_create(self, payload: dict) -> None:
+        if self.require_permission("menus.write") is None:
+            return
+        with db_lock:
+            with connect() as db:
+                fields, error = self.menu_fields(db, payload)
+                if fields is None:
+                    self.send_json({"error": error}, 400)
+                    return
+                cursor = db.execute(
+                    "INSERT INTO menus (parent_id, label, menu_key, permission_code, sort_order, visible, is_system) VALUES (?, ?, ?, ?, ?, ?, 0)",
+                    (fields["parent_id"], fields["label"], fields["menu_key"], fields["permission_code"], fields["sort_order"], fields["visible"]),
+                )
+                saved = db.execute("SELECT * FROM menus WHERE id = ?", (cursor.lastrowid,)).fetchone()
+        self.send_json(inquiry_from_row(saved), 201)
+
+    def handle_menu_update(self, raw_id: str, payload: dict) -> None:
+        if self.require_permission("menus.write") is None:
+            return
+        if not raw_id.isdigit():
+            self.send_json({"error": "not_found"}, 404)
+            return
+        with db_lock:
+            with connect() as db:
+                current = db.execute("SELECT * FROM menus WHERE id = ?", (int(raw_id),)).fetchone()
+                if current is None:
+                    self.send_json({"error": "not_found"}, 404)
+                    return
+                fields, error = self.menu_fields(db, payload, current)
+                if fields is None:
+                    self.send_json({"error": error}, 400)
+                    return
+                db.execute(
+                    "UPDATE menus SET parent_id = ?, label = ?, menu_key = ?, permission_code = ?, sort_order = ?, visible = ? WHERE id = ?",
+                    (fields["parent_id"], fields["label"], fields["menu_key"], fields["permission_code"], fields["sort_order"], fields["visible"], int(raw_id)),
+                )
+                saved = db.execute("SELECT * FROM menus WHERE id = ?", (int(raw_id),)).fetchone()
+        self.send_json(inquiry_from_row(saved))
+
+    def handle_menu_delete(self, raw_id: str) -> None:
+        if self.require_permission("menus.write") is None:
+            return
+        if not raw_id.isdigit():
+            self.send_json({"error": "not_found"}, 404)
+            return
+        with db_lock:
+            with connect() as db:
+                current = db.execute("SELECT * FROM menus WHERE id = ?", (int(raw_id),)).fetchone()
+                if current is None:
+                    self.send_json({"error": "not_found"}, 404)
+                    return
+                if current["is_system"]:
+                    self.send_json({"error": "system"}, 400)
+                    return
+                children = db.execute("SELECT COUNT(*) AS total FROM menus WHERE parent_id = ?", (int(raw_id),)).fetchone()["total"]
+                if children:
+                    self.send_json({"error": "in_use"}, 400)
+                    return
+                db.execute("DELETE FROM menus WHERE id = ?", (int(raw_id),))
+        self.send_json({"ok": True})
 
     def handle_list(self, query: str) -> None:
-        if self.require_user() is None:
+        if self.require_permission("inquiries.read") is None:
             return
         params = parse_qs(query)
         status = clean(params.get("status", [""])[0], 20)
@@ -439,7 +1327,7 @@ class App(BaseHTTPRequestHandler):
                 return db.execute("SELECT * FROM inquiries WHERE id = ?", (int(raw_id),)).fetchone()
 
     def handle_get_one(self, raw_id: str) -> None:
-        if self.require_user() is None:
+        if self.require_permission("inquiries.read") is None:
             return
         row = self.find_inquiry(raw_id)
         if row is None:
@@ -448,7 +1336,7 @@ class App(BaseHTTPRequestHandler):
         self.send_json(inquiry_from_row(row))
 
     def handle_update(self, raw_id: str, payload: dict) -> None:
-        if self.require_user() is None:
+        if self.require_permission("inquiries.write") is None:
             return
         current = self.find_inquiry(raw_id)
         if current is None:
@@ -495,7 +1383,7 @@ class App(BaseHTTPRequestHandler):
         self.send_json(inquiry_from_row(saved))
 
     def handle_delete(self, raw_id: str) -> None:
-        if self.require_user() is None:
+        if self.require_permission("inquiries.write") is None:
             return
         if self.find_inquiry(raw_id) is None:
             self.send_json({"error": "not_found"}, 404)
@@ -503,6 +1391,117 @@ class App(BaseHTTPRequestHandler):
         with db_lock:
             with connect() as db:
                 db.execute("DELETE FROM inquiries WHERE id = ?", (int(raw_id),))
+        self.send_json({"ok": True})
+
+    def query_pages(self, query: str) -> list[sqlite3.Row]:
+        params = parse_qs(query)
+        lang = clean((params.get("lang") or [""])[0], 8)
+        slug = clean((params.get("slug") or [""])[0], 40).lower()
+        sql = "SELECT * FROM pages"
+        where = []
+        binds = []
+        if lang in LANGS:
+            where.append("lang = ?")
+            binds.append(lang)
+        if slug:
+            where.append("slug = ?")
+            binds.append(slug)
+        if where:
+            sql += " WHERE " + " AND ".join(where)
+        sql += " ORDER BY sort_order ASC, id ASC"
+        with connect() as db:
+            return db.execute(sql, binds).fetchall()
+
+    def handle_public_pages(self, query: str) -> None:
+        rows = self.query_pages(query)
+        params = parse_qs(query)
+        slug = clean((params.get("slug") or [""])[0], 40)
+        if slug:
+            self.send_json({"item": inquiry_from_row(rows[0]) if rows else None})
+            return
+        self.send_json({"items": [inquiry_from_row(row) for row in rows]})
+
+    def handle_admin_pages(self, query: str) -> None:
+        if self.require_permission("pages.read") is None:
+            return
+        self.handle_public_pages(query)
+
+    def handle_page_create(self, payload: dict) -> None:
+        if self.require_permission("pages.write") is None:
+            return
+        fields, error = page_fields(payload)
+        if fields is None:
+            self.send_json({"error": error}, 400)
+            return
+        try:
+            with db_lock:
+                with connect() as db:
+                    cursor = db.execute(
+                        """
+                        INSERT INTO pages (lang, section, slug, title, summary, path, status, points, sort_order)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        """,
+                        (
+                            fields["lang"], fields["section"], fields["slug"], fields["title"],
+                            fields["summary"], fields["path"], fields["status"], fields["points"], fields["sort_order"],
+                        ),
+                    )
+                    saved = db.execute("SELECT * FROM pages WHERE id = ?", (cursor.lastrowid,)).fetchone()
+            self.send_json(inquiry_from_row(saved), 201)
+        except sqlite3.IntegrityError:
+            self.send_json({"error": "taken"}, 409)
+
+    def handle_page_update(self, raw_id: str, payload: dict) -> None:
+        if self.require_permission("pages.write") is None:
+            return
+        try:
+            page_id = int(raw_id)
+        except ValueError:
+            self.send_json({"error": "not_found"}, 404)
+            return
+        with db_lock:
+            with connect() as db:
+                current = db.execute("SELECT * FROM pages WHERE id = ?", (page_id,)).fetchone()
+                if current is None:
+                    self.send_json({"error": "not_found"}, 404)
+                    return
+                fields, error = page_fields(payload, inquiry_from_row(current))
+                if fields is None:
+                    self.send_json({"error": error}, 400)
+                    return
+                try:
+                    db.execute(
+                        """
+                        UPDATE pages SET lang = ?, section = ?, slug = ?, title = ?, summary = ?,
+                        path = ?, status = ?, points = ?, sort_order = ? WHERE id = ?
+                        """,
+                        (
+                            fields["lang"], fields["section"], fields["slug"], fields["title"],
+                            fields["summary"], fields["path"], fields["status"], fields["points"],
+                            fields["sort_order"], page_id,
+                        ),
+                    )
+                except sqlite3.IntegrityError:
+                    self.send_json({"error": "taken"}, 409)
+                    return
+                saved = db.execute("SELECT * FROM pages WHERE id = ?", (page_id,)).fetchone()
+        self.send_json(inquiry_from_row(saved))
+
+    def handle_page_delete(self, raw_id: str) -> None:
+        if self.require_permission("pages.write") is None:
+            return
+        try:
+            page_id = int(raw_id)
+        except ValueError:
+            self.send_json({"error": "not_found"}, 404)
+            return
+        with db_lock:
+            with connect() as db:
+                current = db.execute("SELECT id FROM pages WHERE id = ?", (page_id,)).fetchone()
+                if current is None:
+                    self.send_json({"error": "not_found"}, 404)
+                    return
+                db.execute("DELETE FROM pages WHERE id = ?", (page_id,))
         self.send_json({"ok": True})
 
     def serve_file(self, url_path: str) -> None:

@@ -26,16 +26,22 @@
     }
     a { color: var(--cyan-ink); }
     header {
-      background: linear-gradient(165deg, #07182c, var(--navy) 55%, #102c4d);
+      background:
+        linear-gradient(180deg, rgba(7,24,44,0.42), rgba(7,24,44,0.82)),
+        url("assets/shipping/hero-ship.jpg") center 40% / cover no-repeat;
       color: #fff;
       padding: 1.25rem 1.25rem 2rem;
     }
     .wrap { width: min(760px, 100%); margin: 0 auto; }
-    .brand { display: flex; justify-content: space-between; gap: 1rem; align-items: center; margin-bottom: 1.5rem; }
+    .brand { display: flex; justify-content: space-between; gap: 1rem; align-items: center; margin-bottom: 1.5rem; flex-wrap: wrap; }
     .brand img { height: 32px; width: auto; }
     .brand a { color: #fff; }
+    .langs { display: flex; gap: 0.4rem; }
+    .langs button { border: 1px solid rgba(255,255,255,0.35); background: transparent; color: #fff; border-radius: 999px; min-height: 36px; padding: 0.25rem 0.7rem; cursor: pointer; }
+    .langs button[aria-pressed="true"] { background: #fff; color: var(--navy); }
     h1 { margin: 0; font-size: clamp(2rem, 6vw, 3.2rem); letter-spacing: -0.04em; line-height: 1; }
     header p { margin: 0.8rem 0 0; color: rgba(255,255,255,0.84); }
+    .passage { width: min(760px, calc(100% - 2.5rem)); margin: -1.5rem auto 0; height: 190px; object-fit: cover; border-radius: 18px; display: block; position: relative; box-shadow: 0 10px 30px rgba(11, 35, 64, 0.16); }
     main { padding: 1.25rem; }
     form, .note {
       background: #fff;
@@ -87,49 +93,107 @@
   <header>
     <div class="wrap">
       <div class="brand">
-        <a href="index.html"><img src="assets/logo-teal-white.svg" alt="Northgo"></a>
-        <a href="admin/login.html">後台</a>
+        <a href="index.html" id="home-link"><img src="assets/logo-teal-white.svg" alt="Northgo"></a>
+        <div class="langs" role="group" aria-label="Language">
+          <button type="button" data-lang="zh">繁體中文</button>
+          <button type="button" data-lang="ja">日本語</button>
+          <button type="button" data-lang="en">English</button>
+        </div>
       </div>
-      <h1>告訴我們你需要什麼。</h1>
-      <p>這份詢價會存進本機後台，供 Northgo 團隊追蹤與回覆。正式站的聯絡頁仍在 NorthGo-w3。</p>
+      <h1 id="title">告訴我們你需要什麼。</h1>
+      <p id="intro">這份詢價會存進後台，供 Northgo 團隊追蹤與回覆。</p>
     </div>
   </header>
+  <img class="passage" src="assets/shipping/port-containers.jpg" alt="港區貨櫃船">
   <main>
     <div class="wrap">
       <p class="note ok" id="sent" hidden>已收到詢價。我們會依你留下的資料跟進。</p>
       <p class="note bad" id="failed" hidden>有欄位還沒填好，或電子信箱格式不對。請再確認一次。</p>
       <form class="grid" action="/api/inquiries" method="post" accept-charset="UTF-8">
+        <input type="hidden" name="locale" id="locale" value="zh">
         <div class="grid split">
-          <label>名字<input name="first_name" required maxlength="80" autocomplete="given-name"></label>
-          <label>姓氏<input name="last_name" required maxlength="80" autocomplete="family-name"></label>
+          <label><span id="label-first">名字</span><input name="first_name" required maxlength="80" autocomplete="given-name"></label>
+          <label><span id="label-last">姓氏</span><input name="last_name" required maxlength="80" autocomplete="family-name"></label>
         </div>
-        <label>公司<input name="company" required maxlength="120" autocomplete="organization"></label>
+        <label><span id="label-company">公司</span><input name="company" required maxlength="120" autocomplete="organization"></label>
         <div class="grid split">
-          <label>電子信箱<input name="email" type="email" required maxlength="160" autocomplete="email"></label>
-          <label>電話<span class="hint">選填</span><input name="phone" maxlength="40" autocomplete="tel"></label>
+          <label><span id="label-email">電子信箱</span><input name="email" type="email" required maxlength="160" autocomplete="email"></label>
+          <label><span id="label-phone">電話</span><span class="hint" id="hint-optional">選填</span><input name="phone" maxlength="40" autocomplete="tel"></label>
         </div>
         <div class="grid split">
-          <label>國家或地區<span class="hint">選填</span><input name="country" maxlength="80" autocomplete="country-name"></label>
-          <label>需要的服務
-            <select name="service" required>
+          <label><span id="label-country">國家或地區</span><span class="hint" id="hint-optional-2">選填</span><input name="country" maxlength="80" autocomplete="country-name"></label>
+          <label><span id="label-service">需要的服務</span>
+            <select name="service" id="service" required>
               <option value="">請選擇</option>
-              <option>貨運物流</option>
-              <option>專案物流</option>
-              <option>倉儲物流</option>
-              <option>船務代理</option>
-              <option>其他</option>
+              <option value="freight">貨運物流</option>
+              <option value="project">專案物流</option>
+              <option value="warehouse">倉儲物流</option>
+              <option value="agency">船務代理</option>
+              <option value="other">其他</option>
             </select>
           </label>
         </div>
-        <label>詢問內容<textarea name="message" required maxlength="4000"></textarea></label>
-        <button type="submit">送出詢價</button>
+        <label><span id="label-message">詢問內容</span><textarea name="message" required maxlength="4000"></textarea></label>
+        <button type="submit" id="submit">送出詢價</button>
       </form>
     </div>
   </main>
   <script>
+    const copy = {
+      zh: { title: "告訴我們你需要什麼。", intro: "這份詢價會存進後台，供 Northgo 團隊追蹤與回覆。", sent: "已收到詢價。我們會依你留下的資料跟進。", failed: "有欄位還沒填好，或電子信箱格式不對。請再確認一次。", first: "名字", last: "姓氏", company: "公司", email: "電子信箱", phone: "電話", optional: "選填", country: "國家或地區", service: "需要的服務", choose: "請選擇", services: ["貨運物流", "專案物流", "倉儲物流", "船務代理", "其他"], message: "詢問內容", submit: "送出詢價" },
+      ja: { title: "必要なことを教えてください。", intro: "この見積依頼は管理画面に保存され、Northgo のチームが追跡して返信します。", sent: "受け付けました。記入内容をもとに連絡します。", failed: "未入力の項目、またはメール形式を確認してください。", first: "名", last: "姓", company: "会社", email: "メール", phone: "電話", optional: "任意", country: "国・地域", service: "必要なサービス", choose: "選択してください", services: ["輸送物流", "プロジェクト物流", "倉庫物流", "船舶代理店", "その他"], message: "内容", submit: "送信する" },
+      en: { title: "Tell us what you need.", intro: "This inquiry is stored for the Northgo team to track and answer.", sent: "Received. We will follow up using the details you left.", failed: "A field is missing, or the email does not look right.", first: "First name", last: "Last name", company: "Company", email: "Email", phone: "Phone", optional: "Optional", country: "Country or region", service: "Service", choose: "Choose one", services: ["Freight logistics", "Project logistics", "Warehouse logistics", "Shipping agency", "Other"], message: "Message", submit: "Send inquiry" }
+    };
+    const codes = ["freight", "project", "warehouse", "agency", "other"];
+    const LANGS = ["zh", "ja", "en"];
     const params = new URLSearchParams(location.search);
+    let lang = LANGS.includes(params.get("lang")) ? params.get("lang") : (localStorage.getItem("northgo-lang") || "zh");
+    if (!LANGS.includes(lang)) lang = "zh";
+
+    function apply() {
+      const text = copy[lang];
+      document.documentElement.lang = lang === "zh" ? "zh-Hant" : lang;
+      document.title = text.title + " | Northgo";
+      document.querySelector("#title").textContent = text.title;
+      document.querySelector("#intro").textContent = text.intro;
+      document.querySelector("#sent").textContent = text.sent;
+      document.querySelector("#failed").textContent = text.failed;
+      document.querySelector("#label-first").textContent = text.first;
+      document.querySelector("#label-last").textContent = text.last;
+      document.querySelector("#label-company").textContent = text.company;
+      document.querySelector("#label-email").textContent = text.email;
+      document.querySelector("#label-phone").textContent = text.phone;
+      document.querySelector("#label-country").textContent = text.country;
+      document.querySelector("#label-service").textContent = text.service;
+      document.querySelector("#label-message").textContent = text.message;
+      document.querySelector("#hint-optional").textContent = text.optional;
+      document.querySelector("#hint-optional-2").textContent = text.optional;
+      document.querySelector("#submit").textContent = text.submit;
+      document.querySelector("#locale").value = lang;
+      document.querySelector("#home-link").href = "index.html?lang=" + lang;
+      const select = document.querySelector("#service");
+      const current = select.value;
+      select.options[0].textContent = text.choose;
+      codes.forEach((code, index) => { select.options[index + 1].textContent = text.services[index]; });
+      select.value = current;
+      document.querySelectorAll(".langs button").forEach((button) => {
+        button.setAttribute("aria-pressed", button.dataset.lang === lang ? "true" : "false");
+      });
+    }
+
+    document.querySelectorAll(".langs button").forEach((button) => {
+      button.addEventListener("click", () => {
+        lang = button.dataset.lang;
+        localStorage.setItem("northgo-lang", lang);
+        const url = new URL(location.href);
+        url.searchParams.set("lang", lang);
+        history.replaceState(null, "", url);
+        apply();
+      });
+    });
     document.querySelector("#sent").hidden = params.get("sent") !== "1";
     document.querySelector("#failed").hidden = !params.get("error");
+    apply();
   </script>
 </body>
 </html>

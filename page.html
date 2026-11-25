@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Northgo</title>
+  <style>
+    :root { --navy: #0b2340; --ink: #0a1b33; --cyan: #1ecadf; --paper: #f3f6f7; --line: #d5e0e4; --muted: #5d6d7c; }
+    * { box-sizing: border-box; }
+    body { margin: 0; color: var(--ink); background: var(--paper); font-family: "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif; line-height: 1.55; }
+    a { color: #087f90; }
+    header {
+      background:
+        linear-gradient(180deg, rgba(7,24,44,0.35), rgba(7,24,44,0.82)),
+        url("assets/shipping/harbor-berth.jpg") center 45% / cover no-repeat;
+      color: #fff;
+      padding: 1.25rem 1.25rem 2.4rem;
+    }
+    .scene { width: 100%; height: 240px; object-fit: cover; border-radius: 18px 18px 0 0; margin: 0; }
+    article { background: #fff; border: 1px solid var(--line); border-radius: 18px; padding: 0 0 1.2rem; overflow: hidden; }
+    .article-body { padding: 1.1rem 1.3rem 0; }
+    .wrap { width: min(760px, 100%); margin: 0 auto; }
+    .brand { display: flex; justify-content: space-between; gap: 1rem; align-items: center; margin-bottom: 1.25rem; flex-wrap: wrap; }
+    .brand img { height: 32px; width: auto; }
+    .langs { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+    .langs button, .back { border: 1px solid rgba(255,255,255,0.35); background: transparent; color: #fff; border-radius: 999px; min-height: 40px; padding: 0.35rem 0.8rem; text-decoration: none; cursor: pointer; font: inherit; }
+    .langs button[aria-pressed="true"] { background: #fff; color: var(--navy); }
+    h1 { margin: 0; font-size: clamp(2rem, 6vw, 3.2rem); letter-spacing: -0.04em; line-height: 1.05; }
+    .path { color: rgba(255,255,255,0.72); margin: 0.6rem 0 0; }
+    main { padding: 1.25rem; }
+    article { background: #fff; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+    .article-body { padding: 1.1rem 1.3rem 1.2rem; }
+    .summary { font-size: 1.05rem; }
+    ul { margin: 1rem 0 0; padding: 0; list-style: none; display: grid; gap: 0.75rem; }
+    li { display: grid; gap: 0.15rem; }
+    li span { color: var(--muted); }
+    article .back { color: #087f90; border-color: var(--line); background: #fff; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <div class="brand">
+        <a href="index.html"><img src="assets/logo-teal-white.svg" alt="Northgo"></a>
+        <div class="langs" role="group" aria-label="Language">
+          <button type="button" data-lang="zh">繁體中文</button>
+          <button type="button" data-lang="ja">日本語</button>
+          <button type="button" data-lang="en">English</button>
+        </div>
+      </div>
+      <h1 id="title">…</h1>
+      <p class="path" id="path"></p>
+    </div>
+  </header>
+  <main>
+    <div class="wrap">
+      <article>
+      <img id="scene" class="scene" alt="" src="assets/shipping/hero-ship.jpg">
+      <div class="article-body">
+        <p class="summary" id="summary"></p>
+        <ul id="points"></ul>
+        <p class="missing" id="missing" hidden></p>
+        <p><a class="back" id="back" href="index.html">回到網站地圖</a> <a id="inquire" href="inquire.html">前台詢價</a></p>
+      </div>
+    </article>
+    </div>
+  </main>
+  <script>
+    const LANGS = ["zh", "ja", "en"];
+    const params = new URLSearchParams(location.search);
+    const slug = params.get("slug") || "home";
+    let lang = LANGS.includes(params.get("lang")) ? params.get("lang") : (localStorage.getItem("northgo-lang") || "zh");
+    if (!LANGS.includes(lang)) lang = "zh";
+
+    function esc(value) {
+      return String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]));
+    }
+
+    async function show() {
+      const ui = (await fetch("/content/ui.json").then((response) => response.json()))[lang];
+      const data = await fetch("/api/pages?lang=" + encodeURIComponent(lang) + "&slug=" + encodeURIComponent(slug)).then((response) => response.json());
+      const page = data.item;
+      document.documentElement.lang = ui.htmlLang;
+      document.querySelectorAll(".langs button").forEach((button) => {
+        button.setAttribute("aria-pressed", button.dataset.lang === lang ? "true" : "false");
+      });
+      document.querySelector("#back").textContent = ui.back;
+      document.querySelector("#back").href = "index.html?lang=" + lang;
+      document.querySelector("#inquire").textContent = ui.inquire;
+      document.querySelector("#inquire").href = "inquire.html?lang=" + lang;
+      const scenes = {
+        home: "assets/shipping/hero-ship.jpg",
+        freight: "assets/shipping/port-containers.jpg",
+        project: "assets/shipping/heavy-lift.jpg",
+        warehouse: "assets/shipping/warehouse-harbor.jpg",
+        agency: "assets/shipping/harbor-berth.jpg",
+        about: "assets/shipping/hero-ship.jpg",
+        locations: "assets/shipping/harbor-berth.jpg",
+        news: "assets/shipping/port-containers.jpg",
+        contact: "assets/shipping/harbor-berth.jpg"
+      };
+      const scene = document.querySelector("#scene");
+      scene.src = scenes[slug] || "assets/shipping/hero-ship.jpg";
+      scene.alt = page ? page.title : "";
+      if (!page) {
+        document.querySelector("#title").textContent = ui.empty;
+        document.querySelector("#missing").hidden = false;
+        document.querySelector("#missing").textContent = ui.empty;
+        return;
+      }
+      document.title = page.title + " | Northgo";
+      document.querySelector("#title").textContent = page.title;
+      document.querySelector("#path").textContent = page.path || "";
+      document.querySelector("#summary").textContent = page.summary || "";
+      document.querySelector("#points").innerHTML = String(page.points || "").split("\n").filter(Boolean).map((line) => {
+        const splitAt = line.indexOf(" — ");
+        const title = splitAt === -1 ? line : line.slice(0, splitAt);
+        const rest = splitAt === -1 ? "" : line.slice(splitAt + 3);
+        return `<li><strong>${esc(title)}</strong>${rest ? `<span>${esc(rest)}</span>` : ""}</li>`;
+      }).join("");
+    }
+
+    document.querySelectorAll(".langs button").forEach((button) => {
+      button.addEventListener("click", () => {
+        lang = button.dataset.lang;
+        localStorage.setItem("northgo-lang", lang);
+        const url = new URL(location.href);
+        url.searchParams.set("lang", lang);
+        url.searchParams.set("slug", slug);
+        history.replaceState(null, "", url);
+        show();
+      });
+    });
+    show();
+  </script>
+</body>
+</html>
