@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1920" height="1080" viewBox="0 0 1920 1080" role="img">
+  <title>Grok Bot、Cursor Agent、Grok Build 建置同一專案</title>
+  <desc>三個工具依序處理同一個 Northgo 專案。Grok Bot 把需求說清楚，Cursor Agent 在同一個工作區修改，Grok Build 建置並讓本機與 GitHub 維持同一版。</desc>
+  <rect width="1920" height="1080" fill="#eef2f5"/>
+  <rect x="40" y="28" width="1840" height="1024" rx="24" fill="#ffffff"/>
+  <text x="80" y="88" fill="#12998c" font-family="Segoe UI, PingFang TC, Microsoft JhengHei, sans-serif" font-size="22" font-weight="700">同一專案 / 建置關係</text>
+  <text x="80" y="146" fill="#1c2430" font-family="Segoe UI, PingFang TC, Microsoft JhengHei, sans-serif" font-size="48" font-weight="700">Grok Bot、Cursor Agent、Grok Build</text>
+  <defs>
+    <marker id="arrow" markerWidth="12" markerHeight="12" refX="10" refY="6" orient="auto">
+      <path d="M0,0 L12,6 L0,12 Z" fill="#8b93a3"/>
+    </marker>
+  </defs>
+  <g font-family="Segoe UI, PingFang TC, Microsoft JhengHei, sans-serif">
+    <rect x="80" y="200" width="500" height="470" rx="18" fill="#ffffff" stroke="#e5e8ef" stroke-width="2"/>
+    <rect x="80" y="200" width="500" height="12" rx="6" fill="#12998c"/>
+    <circle cx="124" cy="268" r="22" fill="#12998c"/>
+    <text x="124" y="276" text-anchor="middle" fill="#ffffff" font-size="22" font-weight="700">1</text>
+    <text x="164" y="276" fill="#1c2430" font-size="32" font-weight="700">Grok Bot</text>
+    <text x="112" y="340" fill="#5d6d7c" font-size="22">把要做的事說清楚</text>
+    <text x="112" y="410" fill="#1c2430" font-size="24">需求、架構、怎樣算做完</text>
+    <text x="112" y="458" fill="#1c2430" font-size="24">先對齊範圍，再交給工作區</text>
+    <text x="112" y="506" fill="#1c2430" font-size="24">這一格不直接改專案檔</text>
+    <line x1="580" y1="435" x2="668" y2="435" stroke="#8b93a3" stroke-width="4" marker-end="url(#arrow)"/>
+    <rect x="688" y="200" width="500" height="470" rx="18" fill="#ffffff" stroke="#e5e8ef" stroke-width="2"/>
+    <rect x="688" y="200" width="500" height="12" rx="6" fill="#3b82c4"/>
+    <circle cx="732" cy="268" r="22" fill="#3b82c4"/>
+    <text x="732" y="276" text-anchor="middle" fill="#ffffff" font-size="22" font-weight="700">2</text>
+    <text x="772" y="276" fill="#1c2430" font-size="32" font-weight="700">Cursor Agent</text>
+    <text x="720" y="340" fill="#5d6d7c" font-size="22">在同一個工作區動手</text>
+    <text x="720" y="410" fill="#1c2430" font-size="24">讀這一份程式與畫面</text>
+    <text x="720" y="458" fill="#1c2430" font-size="24">修改功能，並對照本機</text>
+    <text x="720" y="506" fill="#1c2430" font-size="24">做完留給下一個角色建置</text>
+    <line x1="1188" y1="435" x2="1276" y2="435" stroke="#8b93a3" stroke-width="4" marker-end="url(#arrow)"/>
+    <rect x="1296" y="200" width="544" height="470" rx="18" fill="#ffffff" stroke="#e5e8ef" stroke-width="2"/>
+    <rect x="1296" y="200" width="544" height="12" rx="6" fill="#2f9e6b"/>
+    <circle cx="1340" cy="268" r="22" fill="#2f9e6b"/>
+    <text x="1340" y="276" text-anchor="middle" fill="#ffffff" font-size="22" font-weight="700">3</text>
+    <text x="1380" y="276" fill="#1c2430" font-size="32" font-weight="700">Grok Build</text>
+    <text x="1328" y="340" fill="#5d6d7c" font-size="22">做成看得到的同一版</text>
+    <text x="1328" y="410" fill="#1c2430" font-size="24">建置、跑本機、核對結果</text>
+    <text x="1328" y="458" fill="#1c2430" font-size="24">提交並推上 GitHub</text>
+    <text x="1328" y="506" fill="#1c2430" font-size="24">本機與 GitHub 維持同一版</text>
+    <line x1="330" y1="670" x2="330" y2="748" stroke="#12998c" stroke-width="3" stroke-dasharray="8 8"/>
+    <line x1="938" y1="670" x2="938" y2="748" stroke="#3b82c4" stroke-width="3" stroke-dasharray="8 8"/>
+    <line x1="1568" y1="670" x2="1568" y2="748" stroke="#2f9e6b" stroke-width="3" stroke-dasharray="8 8"/>
+    <rect x="80" y="760" width="1760" height="220" rx="18" fill="#0e2744"/>
+    <text x="120" y="828" fill="#8fd0c8" font-size="20" font-weight="700">三邊都回到這裡</text>
+    <text x="120" y="888" fill="#ffffff" font-size="40" font-weight="700">同一個專案　Northgo</text>
+    <text x="120" y="942" fill="#d5e0e8" font-size="24">本機資料夾與 GitHub 倉庫是同一份程式　erika651128-jpg/northgo-sitemap</text>
+  </g>
+</svg>
