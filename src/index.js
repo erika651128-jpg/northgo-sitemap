@@ -11,7 +11,8 @@ const SERVICE_LABELS = {
   "其他": "其他",
 };
 const SERVICES = new Set(Object.keys(SERVICE_LABELS));
-const STATUSES = new Set(["new", "processing", "replied", "closed"]);
+const STATUSES = new Set(["new", "processing", "replied"]);
+const LIMITING_PERMISSIONS = new Set(["inquiries.own", "inquiries.status_processing"]);
 const LANGS = new Set(["zh", "ja", "en"]);
 const SECTIONS = new Set(["home", "services", "company", "contact", "legal"]);
 const PAGE_STATUSES = new Set(["live", "anchor", "wait", "note"]);
@@ -96,14 +97,20 @@ async function createInquiry(request, env, asAdmin) {
   }
   const locale = normalizeLang(payload.locale);
   const stamp = new Date().toISOString();
+  let assignee = null;
+  if (asAdmin) {
+    const next = await assigneeValue(env, payload);
+    if (next.error) return json({ error: next.error }, 400);
+    if (!next.skip) assignee = next.id;
+  }
   const result = await env.DB.prepare(
     `INSERT INTO inquiries (
       created_at, updated_at, status, locale, first_name, last_name, company,
-      email, phone, country, service, message, admin_note
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      email, phone, country, service, message, admin_note, assignee_id
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   ).bind(
     stamp, stamp, status, locale, fields.first_name, fields.last_name, fields.company,
-    fields.email, fields.phone, fields.country, fields.service, fields.message, note
+    fields.email, fields.phone, fields.country, fields.service, fields.message, note, assignee
   ).run();
   const id = result.meta.last_row_id;
   if (!asAdmin && wantsHtml(request)) return redirect(request, "/inquire.html?sent=1");
@@ -131,6 +138,7 @@ async function login(request, env) {
   }
   const token = crypto.randomUUID() + crypto.randomUUID();
   const expires = new Date(Date.now() + SESSION_HOURS * 3600 * 1000).toISOString();
+  await env.DB.prepare("UPDATE users SET last_login = ? WHERE id = ?").bind(new Date().toISOString(), user.id).run();
   await env.DB.prepare("INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)").bind(token, user.id, expires).run();
   const cookie = sessionCookie(request, token, SESSION_HOURS * 3600);
   if (wantsHtml(request)) return redirect(request, "/admin/", cookie);
@@ -151,59 +159,123 @@ async function me(request, env) {
   return json(await sessionProfile(env, user));
 }
 
+function seesOwnInquiries(user) {
+  return user.permissions.includes("inquiries.own");
+}
+
+function canReadInquiry(user, row) {
+  if (!user.permissions.includes("inquiries.read")) return false;
+  if (seesOwnInquiries(user) && Number(row.assignee_id) !== Number(user.id)) return false;
+  return true;
+}
+
+const INQUIRY_SELECT = `SELECT inquiries.*, users.display_name AS assignee_name, users.username AS assignee_username
+  FROM inquiries LEFT JOIN users ON users.id = inquiries.assignee_id`;
+
 async function listInquiries(request, env, url) {
-  const gate = await requirePermission(request, env, "inquiries.read");
-  if (gate.error) return gate.error;
+  const user = await currentUser(request, env);
+  if (!user) return json({ error: "unauthorized" }, 401);
+  if (!user.permissions.includes("inquiries.read")) return json({ error: "forbidden" }, 403);
   const status = clean(url.searchParams.get("status") || "", 20);
   const term = clean(url.searchParams.get("q") || "", 80).toLowerCase();
-  const query = STATUSES.has(status)
-    ? env.DB.prepare("SELECT * FROM inquiries WHERE status = ? ORDER BY id DESC").bind(status)
-    : env.DB.prepare("SELECT * FROM inquiries ORDER BY id DESC");
-  let items = (await query.all()).results;
+  const where = [];
+  const binds = [];
+  if (seesOwnInquiries(user)) {
+    where.push("inquiries.assignee_id = ?");
+    binds.push(user.id);
+  }
+  if (STATUSES.has(status) || status === "closed") {
+    where.push("inquiries.status = ?");
+    binds.push(status);
+  }
+  const sql = INQUIRY_SELECT + (where.length ? " WHERE " + where.join(" AND ") : "") + " ORDER BY inquiries.id DESC";
+  const statement = binds.length ? env.DB.prepare(sql).bind(...binds) : env.DB.prepare(sql);
+  let items = (await statement.all()).results;
   if (term) {
     items = items.filter((item) => [item.first_name, item.last_name, item.company, item.email, item.country, item.service, item.message].join(" ").toLowerCase().includes(term));
   }
-  return json({ items });
+  let assignees = [];
+  if (user.permissions.includes("inquiries.assign") || user.permissions.includes("inquiries.write")) {
+    assignees = (await env.DB.prepare(
+      `SELECT users.id, users.username, users.display_name, roles.name AS role_name
+       FROM users LEFT JOIN roles ON roles.id = users.role_id
+       WHERE users.status != 'disabled' ORDER BY users.id`
+    ).all()).results;
+  }
+  return json({ items, assignees });
 }
 
 async function getInquiry(request, env, id) {
-  const gate = await requirePermission(request, env, "inquiries.read");
-  if (gate.error) return gate.error;
-  const row = await env.DB.prepare("SELECT * FROM inquiries WHERE id = ?").bind(id).first();
-  if (!row) return json({ error: "not_found" }, 404);
+  const user = await currentUser(request, env);
+  if (!user) return json({ error: "unauthorized" }, 401);
+  if (!user.permissions.includes("inquiries.read")) return json({ error: "forbidden" }, 403);
+  const row = await env.DB.prepare(INQUIRY_SELECT + " WHERE inquiries.id = ?").bind(id).first();
+  if (!row || !canReadInquiry(user, row)) return json({ error: "not_found" }, 404);
   return json(row);
 }
 
+async function assigneeValue(env, payload) {
+  if (!Object.prototype.hasOwnProperty.call(payload, "assignee_id")) return { skip: true };
+  if (payload.assignee_id === "" || payload.assignee_id == null) return { id: null };
+  const id = Number(payload.assignee_id);
+  if (!Number.isInteger(id) || id <= 0) return { error: "assignee" };
+  const exists = await env.DB.prepare("SELECT id FROM users WHERE id = ? AND status != 'disabled'").bind(id).first();
+  if (!exists) return { error: "assignee" };
+  return { id };
+}
+
 async function updateInquiry(request, env, id) {
-  const gate = await requirePermission(request, env, "inquiries.write");
-  if (gate.error) return gate.error;
+  const user = await currentUser(request, env);
+  if (!user) return json({ error: "unauthorized" }, 401);
+  const canWrite = user.permissions.includes("inquiries.write");
+  const canUpdate = canWrite || user.permissions.includes("inquiries.update");
+  const canAssign = canWrite || user.permissions.includes("inquiries.assign");
+  if (!canUpdate && !canAssign) return json({ error: "forbidden" }, 403);
   const current = await env.DB.prepare("SELECT * FROM inquiries WHERE id = ?").bind(id).first();
-  if (!current) return json({ error: "not_found" }, 404);
+  if (!current || !canReadInquiry(user, current)) return json({ error: "not_found" }, 404);
   const payload = await readPayload(request);
-  const merged = { ...current, ...payload };
-  const fields = publicFields(merged);
-  if (fields.error) return json({ error: fields.error }, 400);
-  const status = clean(payload.status ?? current.status, 20);
-  if (!STATUSES.has(status)) return json({ error: "status" }, 400);
-  const note = clean(payload.admin_note ?? current.admin_note, 4000, true);
+  let fields = current;
+  if (canWrite) {
+    const merged = { ...current, ...payload };
+    fields = publicFields(merged);
+    if (fields.error) return json({ error: fields.error }, 400);
+  }
+  let status = current.status;
+  let note = current.admin_note || "";
+  if (canUpdate) {
+    status = clean(payload.status ?? current.status, 20);
+    const keepClosed = status === "closed" && current.status === "closed";
+    if (!keepClosed && !STATUSES.has(status)) return json({ error: "status" }, 400);
+    if (user.permissions.includes("inquiries.status_processing") && status !== current.status && status !== "processing") {
+      return json({ error: "status_limited" }, 400);
+    }
+    note = clean(payload.admin_note ?? current.admin_note, 4000, true);
+  }
+  let assignee = current.assignee_id || null;
+  if (canAssign) {
+    const next = await assigneeValue(env, payload);
+    if (next.error) return json({ error: next.error }, 400);
+    if (!next.skip) assignee = next.id;
+  }
   await env.DB.prepare(
     `UPDATE inquiries SET
       updated_at = ?, status = ?, first_name = ?, last_name = ?, company = ?,
-      email = ?, phone = ?, country = ?, service = ?, message = ?, admin_note = ?
+      email = ?, phone = ?, country = ?, service = ?, message = ?, admin_note = ?, assignee_id = ?
     WHERE id = ?`
   ).bind(
     new Date().toISOString(), status, fields.first_name, fields.last_name, fields.company,
-    fields.email, fields.phone, fields.country, fields.service, fields.message, note, id
+    fields.email, fields.phone, fields.country, fields.service, fields.message, note, assignee, id
   ).run();
-  const saved = await env.DB.prepare("SELECT * FROM inquiries WHERE id = ?").bind(id).first();
+  const saved = await env.DB.prepare(INQUIRY_SELECT + " WHERE inquiries.id = ?").bind(id).first();
   return json(saved);
 }
 
 async function deleteInquiry(request, env, id) {
-  const gate = await requirePermission(request, env, "inquiries.write");
-  if (gate.error) return gate.error;
-  const current = await env.DB.prepare("SELECT id FROM inquiries WHERE id = ?").bind(id).first();
-  if (!current) return json({ error: "not_found" }, 404);
+  const user = await currentUser(request, env);
+  if (!user) return json({ error: "unauthorized" }, 401);
+  if (!user.permissions.includes("inquiries.delete")) return json({ error: "forbidden" }, 403);
+  const current = await env.DB.prepare("SELECT * FROM inquiries WHERE id = ?").bind(id).first();
+  if (!current || !canReadInquiry(user, current)) return json({ error: "not_found" }, 404);
   await env.DB.prepare("DELETE FROM inquiries WHERE id = ?").bind(id).run();
   return json({ ok: true });
 }
@@ -234,6 +306,16 @@ async function ensureAdmin(env, request) {
     }
     try {
       await env.DB.prepare("ALTER TABLE users ADD COLUMN status TEXT NOT NULL DEFAULT 'active'").run();
+    } catch (error) {
+      if (!String(error).toLowerCase().includes("duplicate column")) throw error;
+    }
+    try {
+      await env.DB.prepare("ALTER TABLE users ADD COLUMN last_login TEXT").run();
+    } catch (error) {
+      if (!String(error).toLowerCase().includes("duplicate column")) throw error;
+    }
+    try {
+      await env.DB.prepare("ALTER TABLE inquiries ADD COLUMN assignee_id INTEGER").run();
     } catch (error) {
       if (!String(error).toLowerCase().includes("duplicate column")) throw error;
     }
@@ -314,6 +396,7 @@ function publicUser(row) {
     username: row.username,
     display_name: row.display_name || "",
     created_at: row.created_at || "",
+    last_login: row.last_login || "",
     status: row.status || "active",
     role_id: row.role_id || null,
     role_code: row.role_code || "",
@@ -321,7 +404,7 @@ function publicUser(row) {
   };
 }
 
-const USER_SELECT = `SELECT users.id, users.username, users.display_name, users.created_at, users.status, users.role_id,
+const USER_SELECT = `SELECT users.id, users.username, users.display_name, users.created_at, users.last_login, users.status, users.role_id,
   roles.code AS role_code, roles.name AS role_name
   FROM users LEFT JOIN roles ON roles.id = users.role_id`;
 
@@ -468,7 +551,12 @@ async function losesLastAdmin(env, current, nextRoleCode, nextStatus) {
 const PERMISSION_SEED = [
   ["dashboard.view", "查看儀表板", "儀表板"],
   ["inquiries.read", "查看詢問", "詢問案件"],
-  ["inquiries.write", "管理詢問", "詢問案件"],
+  ["inquiries.own", "只看指派給自己的詢問", "詢問案件"],
+  ["inquiries.update", "改狀態和備註", "詢問案件"],
+  ["inquiries.status_processing", "狀態只能改成處理中", "詢問案件"],
+  ["inquiries.assign", "指派詢問負責人", "詢問案件"],
+  ["inquiries.delete", "刪除詢問", "詢問案件"],
+  ["inquiries.write", "新增與修改詢問內容", "詢問案件"],
   ["users.read", "查看使用者", "使用者"],
   ["users.write", "管理使用者", "使用者"],
   ["roles.read", "查看角色", "角色"],
@@ -499,21 +587,25 @@ async function seedRbac(env) {
     ).bind(code, name, groupName).run();
   }
   const roleSeed = [
-    ["admin", "系統管理員", "可管理帳號、角色、選單與全部內容。"],
+    ["admin", "管理員", "可看全部詢問、修改狀態與備註、刪除詢問，並管理帳號和角色。"],
+    ["sales", "業務", "可看全部詢問，並修改狀態與備註。不能刪除，也不能管理帳號。"],
+    ["support", "客服", "只能看指派給自己的詢問，狀態只能改成處理中。不能刪除，也不能管理帳號。"],
     ["editor", "內容編輯", "可處理詢問案件與前台頁面。"],
     ["viewer", "唯讀人員", "只能查看詢問案件與前台頁面。"],
   ];
   for (const [code, name, description] of roleSeed) {
     await env.DB.prepare(
-      "INSERT INTO roles (code, name, description, is_system) VALUES (?, ?, ?, 1) ON CONFLICT(code) DO NOTHING"
+      "INSERT INTO roles (code, name, description, is_system) VALUES (?, ?, ?, 1) ON CONFLICT(code) DO UPDATE SET name = excluded.name, description = excluded.description"
     ).bind(code, name, description).run();
   }
   const permissions = (await env.DB.prepare("SELECT id, code FROM permissions").all()).results;
   const byCode = Object.fromEntries(permissions.map((row) => [row.code, row.id]));
   const roles = (await env.DB.prepare("SELECT id, code FROM roles WHERE is_system = 1").all()).results;
   const grants = {
-    admin: permissions.filter((row) => PERMISSION_SEED.some((item) => item[0] === row.code)).map((row) => row.id),
-    editor: ["dashboard.view", "inquiries.read", "inquiries.write", "pages.read", "pages.write"].map((code) => byCode[code]).filter(Boolean),
+    admin: permissions.filter((row) => PERMISSION_SEED.some((item) => item[0] === row.code) && !LIMITING_PERMISSIONS.has(row.code)).map((row) => row.id),
+    sales: ["dashboard.view", "inquiries.read", "inquiries.update", "inquiries.assign"].map((code) => byCode[code]).filter(Boolean),
+    support: ["dashboard.view", "inquiries.read", "inquiries.own", "inquiries.update", "inquiries.status_processing"].map((code) => byCode[code]).filter(Boolean),
+    editor: ["dashboard.view", "inquiries.read", "inquiries.write", "inquiries.update", "pages.read", "pages.write"].map((code) => byCode[code]).filter(Boolean),
     viewer: ["dashboard.view", "inquiries.read", "pages.read"].map((code) => byCode[code]).filter(Boolean),
   };
   for (const role of roles) {
@@ -563,12 +655,18 @@ async function ensureSettingsMenu(env) {
 async function dashboard(request, env) {
   const gate = await requirePermission(request, env, "dashboard.view");
   if (gate.error) return gate.error;
-  const inquiries = await env.DB.prepare("SELECT COUNT(*) AS total FROM inquiries").first();
+  const own = seesOwnInquiries(gate.user);
+  const inquiries = own
+    ? await env.DB.prepare("SELECT COUNT(*) AS total FROM inquiries WHERE assignee_id = ?").bind(gate.user.id).first()
+    : await env.DB.prepare("SELECT COUNT(*) AS total FROM inquiries").first();
   const users = await env.DB.prepare("SELECT COUNT(*) AS total FROM users").first();
   const roles = await env.DB.prepare("SELECT COUNT(*) AS total FROM roles").first();
   const pages = await env.DB.prepare("SELECT COUNT(*) AS total FROM pages").first();
   const recent = gate.user.permissions.includes("inquiries.read")
-    ? (await env.DB.prepare("SELECT id, created_at, first_name, last_name, company, status FROM inquiries ORDER BY id DESC LIMIT 5").all()).results
+    ? (own
+      ? await env.DB.prepare("SELECT id, created_at, first_name, last_name, company, status FROM inquiries WHERE assignee_id = ? ORDER BY id DESC LIMIT 5").bind(gate.user.id).all()
+      : await env.DB.prepare("SELECT id, created_at, first_name, last_name, company, status FROM inquiries ORDER BY id DESC LIMIT 5").all()
+    ).results
     : [];
   return json({
     inquiries: inquiries.total,

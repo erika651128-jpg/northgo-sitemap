@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Northgo 系統功能架構圖</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #eef1f4;
+      color: #1c2430;
+      font-family: "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+    }
+    .slide {
+      width: min(1180px, calc(100% - 32px));
+      margin: 16px auto;
+      background: #fff;
+      border-radius: 16px;
+      padding: 28px 32px 22px;
+    }
+    .kicker {
+      margin: 0;
+      color: #12998c;
+      font-weight: 700;
+      font-size: 15px;
+    }
+    h1 {
+      margin: 6px 0 22px;
+      font-size: 34px;
+      line-height: 1.2;
+      letter-spacing: -0.03em;
+    }
+    .board { display: flex; flex-direction: column; gap: 12px; }
+    .row {
+      display: grid;
+      grid-template-columns: 92px minmax(0, 1fr) 42px;
+      gap: 10px;
+      align-items: stretch;
+    }
+    .ylab {
+      display: flex;
+      align-items: center;
+      color: #8b93a3;
+      font-weight: 700;
+      font-size: 15px;
+      line-height: 1.35;
+    }
+    .cells {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .cells.five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .cells.app, .cells.base {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      border-radius: 14px;
+      padding: 12px;
+    }
+    .cells.app { background: #e7f0fb; }
+    .cells.base { background: #fdecef; }
+    .line {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .card {
+      min-height: 86px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 4px;
+      padding: 12px 10px;
+      text-align: center;
+      background: #fff;
+      border: 1px solid #e5e8ef;
+      border-radius: 12px;
+    }
+    .card strong { font-size: 15px; line-height: 1.35; }
+    .card span { color: #8b93a3; font-size: 13px; line-height: 1.45; }
+    .card.pink {
+      grid-column: 4;
+      background: #f7b7c4;
+      border-color: #f7b7c4;
+    }
+    .card.pink strong, .card.pink span { color: #4a2030; }
+    .rail {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      writing-mode: vertical-rl;
+      border-radius: 10px;
+      font-weight: 700;
+      letter-spacing: 0.16em;
+      font-size: 15px;
+    }
+    .rail.front, .rail.cloud { background: #b7e3a8; color: #1d4a28; }
+    .rail.back { background: #f3b3bc; color: #6a2434; }
+    .split {
+      margin: 2px 52px 2px 102px;
+      border-top: 1px dashed #d5dbe6;
+    }
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 16px;
+      color: #6d7686;
+      font-size: 14px;
+    }
+    .legend i {
+      width: 14px;
+      height: 14px;
+      border-radius: 3px;
+      background: #f7b7c4;
+    }
+    .ask {
+      margin-top: 14px;
+      padding: 14px 18px;
+      border-radius: 10px;
+      background: #e7f3fb;
+      color: #16324f;
+      font-weight: 700;
+      font-size: 18px;
+    }
+  </style>
+</head>
+<body>
+  <main class="slide">
+    <p class="kicker">全貌 / 先看架構</p>
+    <h1>Northgo 系統功能架構圖</h1>
+    <div class="board">
+      <div class="row">
+        <div class="ylab">前端 UI</div>
+        <div class="cells five">
+          <div class="card"><strong>網站地圖</strong><span>首頁、服務、公司、聯絡、法律<br>繁中／日文／英文</span></div>
+          <div class="card"><strong>詢問表單</strong><span>訪客填寫貨運需求<br>記下填寫時的語言</span></div>
+          <div class="card"><strong>內容頁</strong><span>依網址打開已發布頁<br>page.html</span></div>
+          <div class="card"><strong>後台登入頁</strong><span>/admin/login</span></div>
+          <div class="card"><strong>後台管理畫面</strong><span>/admin/<br>左側樹狀選單</span></div>
+        </div>
+        <div class="rail front">前台</div>
+      </div>
+      <div class="row">
+        <div class="ylab">應用服務層</div>
+        <div class="cells app">
+          <div class="line">
+            <div class="card"><strong>詢問案件管理</strong><span>新進、處理中、已回覆<br>可指派負責人、可刪除</span></div>
+            <div class="card"><strong>前台頁面</strong><span>依語系修改網站文字<br>中文、日文、英文</span></div>
+            <div class="card"><strong>儀表板</strong><span>詢問數量<br>最近五筆</span></div>
+            <div class="card"><strong>使用者管理</strong><span>新增、編輯、停用、刪除<br>一位使用者一個角色</span></div>
+          </div>
+          <div class="line">
+            <div class="card"><strong>選單管理</strong><span>放在系統設定<br>資料夾下一層</span></div>
+            <div class="card"><strong>權限項目</strong><span>代碼、名稱、分組<br>可新增與修改</span></div>
+            <div class="card pink"><strong>角色權限 RBAC</strong><span>管理員、業務、客服、編輯、唯讀<br>沒有權限就 403</span></div>
+          </div>
+        </div>
+        <div class="rail back">後台</div>
+      </div>
+      <div class="row">
+        <div class="ylab">基礎服務層</div>
+        <div class="cells base">
+          <div class="line">
+            <div class="card"><strong>登入驗證 · Session</strong><span>登入 Cookie，12 小時<br>未登入回 401</span></div>
+            <div class="card"><strong>密碼雜湊</strong><span>PBKDF2<br>加密後才存</span></div>
+            <div class="card"><strong>權限檢查</strong><span>先對照角色的權限<br>選單沒權限就隱藏</span></div>
+            <div class="card"><strong>靜態資源讀取</strong><span>HTML、圖片、content json</span></div>
+          </div>
+        </div>
+        <div class="rail spacer"></div>
+      </div>
+      <div class="split"></div>
+      <div class="row">
+        <div class="ylab">基礎設施層</div>
+        <div class="cells">
+          <div class="card"><strong>Cloudflare Workers</strong><span>網站與後端程式<br>src/index.js</span></div>
+          <div class="card"><strong>D1 資料庫</strong><span>SQLite<br>八張表</span></div>
+          <div class="card"><strong>靜態檔</strong><span>ASSETS<br>HTML、圖、json</span></div>
+          <div class="card"><strong>本機服務</strong><span>server.py<br>同一套 SQLite</span></div>
+        </div>
+        <div class="rail cloud">雲端</div>
+      </div>
+    </div>
+    <div class="legend"><i></i><span>紅色：權限相關</span></div>
+    <div class="ask">先看全貌：每個功能放在哪一層？</div>
+  </main>
+</body>
+</html>

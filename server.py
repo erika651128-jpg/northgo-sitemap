@@ -36,7 +36,8 @@ SERVICES = {
     "agency": "船務代理",
     "other": "其他",
 }
-STATUSES = {"new", "processing", "replied", "closed"}
+STATUSES = {"new", "processing", "replied"}
+LIMITING_PERMISSIONS = {"inquiries.own", "inquiries.status_processing"}
 LANGS = {"zh", "ja", "en"}
 SECTIONS = {"home", "services", "company", "contact", "legal"}
 PAGE_STATUSES = {"live", "anchor", "wait", "note"}
@@ -45,7 +46,12 @@ ACCOUNT_STATUSES = {"active", "disabled"}
 PERMISSION_SEED = [
     ("dashboard.view", "查看儀表板", "儀表板"),
     ("inquiries.read", "查看詢問", "詢問案件"),
-    ("inquiries.write", "管理詢問", "詢問案件"),
+    ("inquiries.own", "只看指派給自己的詢問", "詢問案件"),
+    ("inquiries.update", "改狀態和備註", "詢問案件"),
+    ("inquiries.status_processing", "狀態只能改成處理中", "詢問案件"),
+    ("inquiries.assign", "指派詢問負責人", "詢問案件"),
+    ("inquiries.delete", "刪除詢問", "詢問案件"),
+    ("inquiries.write", "新增與修改詢問內容", "詢問案件"),
     ("users.read", "查看使用者", "使用者"),
     ("users.write", "管理使用者", "使用者"),
     ("roles.read", "查看角色", "角色"),
@@ -68,7 +74,7 @@ MENU_SEED = [
     ("選單管理", "menus", "menus.read", 10),
 ]
 USER_SELECT = """
-    SELECT users.id, users.username, users.display_name, users.created_at, users.status, users.role_id,
+    SELECT users.id, users.username, users.display_name, users.created_at, users.last_login, users.status, users.role_id,
            roles.code AS role_code, roles.name AS role_name
     FROM users LEFT JOIN roles ON roles.id = users.role_id
 """
@@ -152,10 +158,14 @@ def init_db() -> None:
             inquiry_columns = [row[1] for row in db.execute("PRAGMA table_info(inquiries)")]
             if "locale" not in inquiry_columns:
                 db.execute("ALTER TABLE inquiries ADD COLUMN locale TEXT NOT NULL DEFAULT 'zh'")
+            if "assignee_id" not in inquiry_columns:
+                db.execute("ALTER TABLE inquiries ADD COLUMN assignee_id INTEGER")
             if "role_id" not in columns:
                 db.execute("ALTER TABLE users ADD COLUMN role_id INTEGER")
             if "status" not in columns:
                 db.execute("ALTER TABLE users ADD COLUMN status TEXT NOT NULL DEFAULT 'active'")
+            if "last_login" not in columns:
+                db.execute("ALTER TABLE users ADD COLUMN last_login TEXT")
             db.executescript(
                 """
                 CREATE TABLE IF NOT EXISTS roles (
@@ -230,6 +240,12 @@ def valid_email(value: str) -> bool:
     return bool(local) and "." in domain and " " not in value
 
 
+INQUIRY_SELECT = """
+    SELECT inquiries.*, users.display_name AS assignee_name, users.username AS assignee_username
+    FROM inquiries LEFT JOIN users ON users.id = inquiries.assignee_id
+"""
+
+
 def inquiry_from_row(row: sqlite3.Row) -> dict:
     return {key: row[key] for key in row.keys()}
 
@@ -299,19 +315,26 @@ def seed_rbac(db: sqlite3.Connection) -> None:
             (code, name, group_name),
         )
     for code, name, description in (
-        ("admin", "系統管理員", "可管理帳號、角色、選單與全部內容。"),
+        ("admin", "管理員", "可看全部詢問、修改狀態與備註、刪除詢問，並管理帳號和角色。"),
+        ("sales", "業務", "可看全部詢問，並修改狀態與備註。不能刪除，也不能管理帳號。"),
+        ("support", "客服", "只能看指派給自己的詢問，狀態只能改成處理中。不能刪除，也不能管理帳號。"),
         ("editor", "內容編輯", "可處理詢問案件與前台頁面。"),
         ("viewer", "唯讀人員", "只能查看詢問案件與前台頁面。"),
     ):
         db.execute(
-            "INSERT INTO roles (code, name, description, is_system) VALUES (?, ?, ?, 1) ON CONFLICT(code) DO NOTHING",
+            """
+            INSERT INTO roles (code, name, description, is_system) VALUES (?, ?, ?, 1)
+            ON CONFLICT(code) DO UPDATE SET name = excluded.name, description = excluded.description
+            """,
             (code, name, description),
         )
     permissions = {row["code"]: row["id"] for row in db.execute("SELECT id, code FROM permissions")}
     roles = {row["code"]: row["id"] for row in db.execute("SELECT id, code FROM roles WHERE is_system = 1")}
     grants = {
-        "admin": [permissions[code] for code, _, _ in PERMISSION_SEED if code in permissions],
-        "editor": [permissions[code] for code in ("dashboard.view", "inquiries.read", "inquiries.write", "pages.read", "pages.write") if code in permissions],
+        "admin": [permissions[code] for code, _, _ in PERMISSION_SEED if code in permissions and code not in LIMITING_PERMISSIONS],
+        "sales": [permissions[code] for code in ("dashboard.view", "inquiries.read", "inquiries.update", "inquiries.assign") if code in permissions],
+        "support": [permissions[code] for code in ("dashboard.view", "inquiries.read", "inquiries.own", "inquiries.update", "inquiries.status_processing") if code in permissions],
+        "editor": [permissions[code] for code in ("dashboard.view", "inquiries.read", "inquiries.write", "inquiries.update", "pages.read", "pages.write") if code in permissions],
         "viewer": [permissions[code] for code in ("dashboard.view", "inquiries.read", "pages.read") if code in permissions],
     }
     for code, role_id in roles.items():
@@ -667,12 +690,16 @@ class App(BaseHTTPRequestHandler):
         stamp = iso(now())
         with db_lock:
             with connect() as db:
+                assignee, assignee_error = self.assignee_value(db, payload)
+                if assignee_error:
+                    self.send_json({"error": assignee_error}, 400)
+                    return
                 cursor = db.execute(
                     """
                     INSERT INTO inquiries (
                         created_at, updated_at, status, locale, first_name, last_name, company,
-                        email, phone, country, service, message, admin_note
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        email, phone, country, service, message, admin_note, assignee_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         stamp,
@@ -688,6 +715,7 @@ class App(BaseHTTPRequestHandler):
                         fields["service"],
                         fields["message"],
                         note,
+                        assignee,
                     ),
                 )
                 saved = db.execute("SELECT * FROM inquiries WHERE id = ?", (cursor.lastrowid,)).fetchone()
@@ -729,6 +757,7 @@ class App(BaseHTTPRequestHandler):
         expires = now() + timedelta(hours=SESSION_HOURS)
         with db_lock:
             with connect() as db:
+                db.execute("UPDATE users SET last_login = ? WHERE id = ?", (iso(now()), user["id"]))
                 db.execute(
                     "INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)",
                     (token, user["id"], iso(expires)),
@@ -784,6 +813,7 @@ class App(BaseHTTPRequestHandler):
             "username": row["username"],
             "display_name": row["display_name"] or "",
             "created_at": row["created_at"] or "",
+            "last_login": row["last_login"] or "",
             "status": row["status"] or "active",
             "role_id": row["role_id"],
             "role_code": row["role_code"] or "",
@@ -926,17 +956,27 @@ class App(BaseHTTPRequestHandler):
             return
         with db_lock:
             with connect() as db:
+                own = "inquiries.own" in actor["permissions"]
+                inquiry_count = (
+                    db.execute("SELECT COUNT(*) AS total FROM inquiries WHERE assignee_id = ?", (actor["id"],)).fetchone()["total"]
+                    if own
+                    else db.execute("SELECT COUNT(*) AS total FROM inquiries").fetchone()["total"]
+                )
                 counts = {
-                    "inquiries": db.execute("SELECT COUNT(*) AS total FROM inquiries").fetchone()["total"],
+                    "inquiries": inquiry_count,
                     "users": db.execute("SELECT COUNT(*) AS total FROM users").fetchone()["total"],
                     "roles": db.execute("SELECT COUNT(*) AS total FROM roles").fetchone()["total"],
                     "pages": db.execute("SELECT COUNT(*) AS total FROM pages").fetchone()["total"],
                 }
                 recent = []
                 if "inquiries.read" in actor["permissions"]:
-                    recent = [inquiry_from_row(row) for row in db.execute(
-                        "SELECT id, created_at, first_name, last_name, company, status FROM inquiries ORDER BY id DESC LIMIT 5"
-                    )]
+                    recent_sql = "SELECT id, created_at, first_name, last_name, company, status FROM inquiries"
+                    recent_args: tuple = ()
+                    if own:
+                        recent_sql += " WHERE assignee_id = ?"
+                        recent_args = (actor["id"],)
+                    recent_sql += " ORDER BY id DESC LIMIT 5"
+                    recent = [inquiry_from_row(row) for row in db.execute(recent_sql, recent_args)]
         self.send_json({**counts, "recent": recent})
 
     def handle_role_list(self) -> None:
@@ -1282,24 +1322,66 @@ class App(BaseHTTPRequestHandler):
                 db.execute("DELETE FROM menus WHERE id = ?", (int(raw_id),))
         self.send_json({"ok": True})
 
+    def sees_own_inquiries(self, user: dict) -> bool:
+        return "inquiries.own" in user["permissions"]
+
+    def can_read_inquiry(self, user: dict, row: sqlite3.Row) -> bool:
+        if "inquiries.read" not in user["permissions"]:
+            return False
+        if self.sees_own_inquiries(user) and row["assignee_id"] != user["id"]:
+            return False
+        return True
+
+    def assignee_value(self, db: sqlite3.Connection, payload: dict) -> tuple[int | None, str]:
+        if "assignee_id" not in payload:
+            return None, ""
+        raw = payload.get("assignee_id")
+        if raw in ("", None):
+            return None, ""
+        if not str(raw).isdigit() or int(raw) <= 0:
+            return None, "assignee"
+        exists = db.execute("SELECT id FROM users WHERE id = ? AND status != 'disabled'", (int(raw),)).fetchone()
+        if exists is None:
+            return None, "assignee"
+        return int(raw), ""
+
     def handle_list(self, query: str) -> None:
-        if self.require_permission("inquiries.read") is None:
+        actor = self.require_user()
+        if actor is None:
+            return
+        if "inquiries.read" not in actor["permissions"]:
+            self.send_json({"error": "forbidden"}, 403)
             return
         params = parse_qs(query)
         status = clean(params.get("status", [""])[0], 20)
         term = clean(params.get("q", [""])[0], 80).lower()
-        sql = "SELECT * FROM inquiries"
-        values: list[str] = []
+        sql = INQUIRY_SELECT
+        values: list[object] = []
         where = []
-        if status in STATUSES:
-            where.append("status = ?")
+        if self.sees_own_inquiries(actor):
+            where.append("inquiries.assignee_id = ?")
+            values.append(actor["id"])
+        if status in STATUSES or status == "closed":
+            where.append("inquiries.status = ?")
             values.append(status)
         if where:
             sql += " WHERE " + " AND ".join(where)
-        sql += " ORDER BY id DESC"
+        sql += " ORDER BY inquiries.id DESC"
         with db_lock:
             with connect() as db:
                 rows = db.execute(sql, values).fetchall()
+                assignees = []
+                if "inquiries.assign" in actor["permissions"] or "inquiries.write" in actor["permissions"]:
+                    assignees = [
+                        dict(row)
+                        for row in db.execute(
+                            """
+                            SELECT users.id, users.username, users.display_name, roles.name AS role_name
+                            FROM users LEFT JOIN roles ON roles.id = users.role_id
+                            WHERE users.status != 'disabled' ORDER BY users.id
+                            """
+                        )
+                    ]
         items = [inquiry_from_row(row) for row in rows]
         if term:
             items = [
@@ -1317,51 +1399,80 @@ class App(BaseHTTPRequestHandler):
                     ]
                 ).lower()
             ]
-        self.send_json({"items": items})
+        self.send_json({"items": items, "assignees": assignees})
 
     def find_inquiry(self, raw_id: str) -> sqlite3.Row | None:
         if not raw_id.isdigit():
             return None
         with db_lock:
             with connect() as db:
-                return db.execute("SELECT * FROM inquiries WHERE id = ?", (int(raw_id),)).fetchone()
+                return db.execute(INQUIRY_SELECT + " WHERE inquiries.id = ?", (int(raw_id),)).fetchone()
 
     def handle_get_one(self, raw_id: str) -> None:
-        if self.require_permission("inquiries.read") is None:
+        actor = self.require_user()
+        if actor is None:
+            return
+        if "inquiries.read" not in actor["permissions"]:
+            self.send_json({"error": "forbidden"}, 403)
             return
         row = self.find_inquiry(raw_id)
-        if row is None:
+        if row is None or not self.can_read_inquiry(actor, row):
             self.send_json({"error": "not_found"}, 404)
             return
         self.send_json(inquiry_from_row(row))
 
     def handle_update(self, raw_id: str, payload: dict) -> None:
-        if self.require_permission("inquiries.write") is None:
+        actor = self.require_user()
+        if actor is None:
+            return
+        can_write = "inquiries.write" in actor["permissions"]
+        can_update = can_write or "inquiries.update" in actor["permissions"]
+        can_assign = can_write or "inquiries.assign" in actor["permissions"]
+        if not can_update and not can_assign:
+            self.send_json({"error": "forbidden"}, 403)
             return
         current = self.find_inquiry(raw_id)
-        if current is None:
+        if current is None or not self.can_read_inquiry(actor, current):
             self.send_json({"error": "not_found"}, 404)
             return
-        merged = {key: current[key] for key in ("first_name", "last_name", "company", "email", "phone", "country", "service", "message")}
-        for key in merged:
-            if key in payload:
-                merged[key] = payload.get(key)
-        fields, error = public_fields(merged)
-        if fields is None:
-            self.send_json({"error": error}, 400)
-            return
-        status = clean(payload.get("status", current["status"]), 20)
-        if status not in STATUSES:
-            self.send_json({"error": "status"}, 400)
-            return
-        note = clean(payload.get("admin_note", current["admin_note"]), 4000, multiline=True)
+        if can_write:
+            merged = {key: current[key] for key in ("first_name", "last_name", "company", "email", "phone", "country", "service", "message")}
+            for key in merged:
+                if key in payload:
+                    merged[key] = payload.get(key)
+            fields, error = public_fields(merged)
+            if fields is None:
+                self.send_json({"error": error}, 400)
+                return
+        else:
+            fields = {key: current[key] for key in ("first_name", "last_name", "company", "email", "phone", "country", "service", "message")}
+        status = current["status"]
+        note = current["admin_note"] or ""
+        if can_update:
+            status = clean(payload.get("status", current["status"]), 20)
+            keep_closed = status == "closed" and current["status"] == "closed"
+            if not keep_closed and status not in STATUSES:
+                self.send_json({"error": "status"}, 400)
+                return
+            if "inquiries.status_processing" in actor["permissions"] and status != current["status"] and status != "processing":
+                self.send_json({"error": "status_limited"}, 400)
+                return
+            note = clean(payload.get("admin_note", current["admin_note"]), 4000, multiline=True)
+        assignee = current["assignee_id"]
+        if can_assign and "assignee_id" in payload:
+            with db_lock:
+                with connect() as db:
+                    assignee, assignee_error = self.assignee_value(db, payload)
+            if assignee_error:
+                self.send_json({"error": assignee_error}, 400)
+                return
         with db_lock:
             with connect() as db:
                 db.execute(
                     """
                     UPDATE inquiries SET
                         updated_at = ?, status = ?, first_name = ?, last_name = ?, company = ?,
-                        email = ?, phone = ?, country = ?, service = ?, message = ?, admin_note = ?
+                        email = ?, phone = ?, country = ?, service = ?, message = ?, admin_note = ?, assignee_id = ?
                     WHERE id = ?
                     """,
                     (
@@ -1376,16 +1487,22 @@ class App(BaseHTTPRequestHandler):
                         fields["service"],
                         fields["message"],
                         note,
+                        assignee,
                         int(raw_id),
                     ),
                 )
-                saved = db.execute("SELECT * FROM inquiries WHERE id = ?", (int(raw_id),)).fetchone()
+                saved = db.execute(INQUIRY_SELECT + " WHERE inquiries.id = ?", (int(raw_id),)).fetchone()
         self.send_json(inquiry_from_row(saved))
 
     def handle_delete(self, raw_id: str) -> None:
-        if self.require_permission("inquiries.write") is None:
+        actor = self.require_user()
+        if actor is None:
             return
-        if self.find_inquiry(raw_id) is None:
+        if "inquiries.delete" not in actor["permissions"]:
+            self.send_json({"error": "forbidden"}, 403)
+            return
+        current = self.find_inquiry(raw_id)
+        if current is None or not self.can_read_inquiry(actor, current):
             self.send_json({"error": "not_found"}, 404)
             return
         with db_lock:
